@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI 沉浸式记忆练习助手 · 阿里云天池 AI 算法大赛参赛作品</title>
-<meta name="description" content="面向学生记忆学习与老年人脑力训练的 AI 沉浸式记忆练习工具。OCR 取文 + 大模型智能挖空 + 逐空实时判定 + 阶段性闯关测验 + 练习报告。" />
-<link rel="stylesheet" href="css/app.css?v=20261124d" />
-<link rel="stylesheet" href="css/landing.css?v=20261124d" />
-<link rel="stylesheet" href="css/textbook.css?v=20261124d" />
+<title>AI 沉浸式记忆训练助手 · 阿里云天池 AI 算法大赛参赛作品</title>
+<meta name="description" content="面向学生记忆学习与老年人脑力训练的 AI 沉浸式记忆训练助手。OCR 取文 + 大模型智能挖空 + 逐空实时判定 + 阶段性闯关测验 + 练习报告。" />
+<link rel="stylesheet" href="css/app.css?v=20261129a" />
+<link rel="stylesheet" href="css/landing.css?v=20261129a" />
+<link rel="stylesheet" href="css/textbook.css?v=20261129a" />
 <!-- 霞鹜文楷（SIL OFL 1.1，免费商用）：media=print 让它先以非阻塞方式下载，
      到手后再切回 all。CDN 取不到只影响字形，功能与可读性由系统楷体/黑体兜底。 -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -20,7 +20,7 @@
 <!-- ===================== 顶栏 ===================== -->
 <div class="topbar">
   <div class="topbar-in">
-    <div class="logo"><span class="logo-mark">忆</span><span>AI 沉浸式记忆练习助手</span></div>
+    <div class="logo"><span class="logo-mark">忆</span><span>AI 沉浸式记忆训练助手</span></div>
     <span class="badge">阿里云天池 AI 算法大赛</span>
     <span class="spacer"></span>
     <nav class="mainnav" aria-label="主入口">
@@ -150,7 +150,7 @@
   <!-- 底部快捷入口 -->
   <div class="wb-footer">
     <button type="button" class="btn ghost sm" id="wbGoLegacy">查看产品介绍</button>
-    <a class="btn ghost sm" href="/folio/index.html">页间 Folio · 主动阅读工作台</a>
+    <a class="btn ghost sm" href="/folio/index.html">主动阅读工作台</a>
   </div>
 </section>
 
@@ -277,7 +277,7 @@
         </div>
       </details>
       <footer class="foot">
-        AI 沉浸式记忆练习助手 · 阿里云天池 AI 算法大赛参赛作品 · 纯前端实现（HTML + CSS + 原生 JavaScript，无自建服务端）<br />
+        AI 沉浸式记忆训练助手 · 阿里云天池 AI 算法大赛参赛作品 · 纯前端实现（HTML + CSS + 原生 JavaScript，无自建服务端）<br />
         推理接口：Hugging Face Inference API（文字识别） / Groq API（智能挖空与出题）· 账号与数据：你自己的 Supabase 项目<br />
         键盘操作：Enter 进入下一段，Esc 退出练习 · 接口说明与隐私口径见「准备练习内容」页<br />
         正文字体：霞鹜文楷（SIL OFL 1.1，免费商用）· 未取得时自动退回系统楷体
@@ -743,24 +743,24 @@
 <div id="toast" aria-live="polite" aria-atomic="true"></div>
 
 <!-- Supabase SDK（本地副本，classic script，暴露全局 supabase） -->
-<script src="vendor/supabase.js?v=20261124d"></script>
+<script src="vendor/supabase.js?v=20261129a"></script>
 <!-- 真实配置：Project URL / anon key，不入库；缺失时自动降级为本地模式 -->
-<script src="js/config.js?v=20261124d"></script>
-<script src="js/shared.js?v=20261124d"></script>
-<script src="js/core.js?v=20261124d"></script>
-<script src="js/store.js?v=20261124d"></script>
-<script src="js/db.js?v=20261124d"></script>
-<script src="js/api.js?v=20261124d"></script>
-<script src="js/text.js?v=20261124d"></script>
-<script src="js/keywords.js?v=20261124d"></script>
-<script src="js/quiz.js?v=20261124d"></script>
-<script src="js/practice.js?v=20261124d"></script>
-<script src="js/report.js?v=20261124d"></script>
-<script src="js/auth.js?v=20261124d"></script>
-<script src="js/cloud.js?v=20261124d"></script>
-<script src="js/history.js?v=20261124d"></script>
-<script src="js/profile.js?v=20261124d"></script>
-<script src="js/review.js?v=20261124d"></script>
-<script src="js/app.js?v=20261124d"></script>
+<script src="js/config.js?v=20261129a"></script>
+<script src="js/shared.js?v=20261129a"></script>
+<script src="js/core.js?v=20261129a"></script>
+<script src="js/store.js?v=20261129a"></script>
+<script src="js/db.js?v=20261129a"></script>
+<script src="js/api.js?v=20261129a"></script>
+<script src="js/text.js?v=20261129a"></script>
+<script src="js/keywords.js?v=20261129a"></script>
+<script src="js/quiz.js?v=20261129a"></script>
+<script src="js/practice.js?v=20261129a"></script>
+<script src="js/report.js?v=20261129a"></script>
+<script src="js/auth.js?v=20261129a"></script>
+<script src="js/cloud.js?v=20261129a"></script>
+<script src="js/history.js?v=20261129a"></script>
+<script src="js/profile.js?v=20261129a"></script>
+<script src="js/review.js?v=20261129a"></script>
+<script src="js/app.js?v=20261129a"></script>
 </body>
 </html>

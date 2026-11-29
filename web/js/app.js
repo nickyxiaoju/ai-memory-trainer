@@ -567,7 +567,7 @@ const Fonts = {
   probe() {
     const done = (ok) => { this.handReady = ok; this.apply(); };
     if (!document.fonts || !document.fonts.load) { done(false); return; }
-    const load = document.fonts.load('1em "LXGW WenKai"', '记忆练习助手岳阳楼记')
+    const load = document.fonts.load('1em "LXGW WenKai"', '记忆训练助手岳阳楼记')
       .then(faces => !!(faces && faces.length));
     // 3 秒不返回就当取不到：评委网络差时也绝不能卡在「正在加载字体」
     const timer = new Promise(res => setTimeout(() => res(false), 3000));

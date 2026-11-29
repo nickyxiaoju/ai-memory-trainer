@@ -47,7 +47,7 @@ window.addEventListener('pagehide', () => { if (view==='reader' && main()) { p.p
 
 function AppShell(body: string) {
   const reader = view === 'reader', dark = document.documentElement.dataset.theme === 'dark';
-  return `<header class="topbar"><button data-act="library" class="brand-button" aria-label="页间，返回资料库">${brand()}</button><div class="crumb"><i></i><button data-act="library">我的资料库</button>${view !== 'library' ? `${icon('next',12)}<span>${escapeHtml(doc.title)}</span>` : ''}</div><div class="top-tools">${reader ? `<span class="compact-title">${escapeHtml(doc.chapter)}</span><button class="mobile-menu" data-act="outline" aria-label="打开目录">${icon('toc')}</button>${button('find','find','查找已解锁正文')}<i></i><button class="desktop-toggle" data-act="outline" aria-label="切换目录" aria-pressed="${left}">${icon('toc')}</button><button class="desktop-toggle" data-act="study" aria-label="切换学习旁注" aria-pressed="${right}">${icon('panel')}</button><button class="mobile-menu" data-act="study" aria-label="打开学习旁注">${icon('panel')}</button>` : ''}${button('theme',dark?'sun':'moon',dark?'切换浅色':'切换深色')}</div></header>${body}<dialog id="tool-dialog" aria-labelledby="dialog-title"></dialog>`;
+  return `<header class="topbar"><button data-act="library" class="brand-button" aria-label="AI 沉浸式记忆训练助手，返回资料库">${brand()}</button><div class="crumb"><i></i><button data-act="library">我的资料库</button>${view !== 'library' ? `${icon('next',12)}<span>${escapeHtml(doc.title)}</span>` : ''}</div><div class="top-tools">${reader ? `<span class="compact-title">${escapeHtml(doc.chapter)}</span><button class="mobile-menu" data-act="outline" aria-label="打开目录">${icon('toc')}</button>${button('find','find','查找已解锁正文')}<i></i><button class="desktop-toggle" data-act="outline" aria-label="切换目录" aria-pressed="${left}">${icon('toc')}</button><button class="desktop-toggle" data-act="study" aria-label="切换学习旁注" aria-pressed="${right}">${icon('panel')}</button><button class="mobile-menu" data-act="study" aria-label="打开学习旁注">${icon('panel')}</button>` : ''}${button('theme',dark?'sun':'moon',dark?'切换浅色':'切换深色')}</div></header>${body}<dialog id="tool-dialog" aria-labelledby="dialog-title"></dialog>`;
 }
 function draw(preserve = false) {
   const prevKey = activePageKey, old = main(); if (old && prevKey) lastScroll = old.scrollTop;
@@ -57,7 +57,7 @@ function draw(preserve = false) {
   const masked = practice && route === 'blank';
   const body = view === 'reader' ? `<div class="workspace ${left?'':'without-left'} ${right?'':'without-right'}"><aside class="left-rail" aria-label="阅读导航">${Outline(doc,p)}</aside><main id="main" class="reader-scroll" tabindex="-1">${DocumentViewer(doc,p,mode,zoom,review,taskView())}</main><aside class="right-rail" aria-label="学习旁注">${StudySidebar(doc,p,mode,masked)}</aside></div>` : view === 'library' ? DocumentLibrary(docs,progress,filter,query,staticDemo) : LearningSummary(doc,p);
   root.innerHTML = AppShell(body); activePageKey = key;
-  document.title = (view==='library'?'我的资料库':view==='summary'?'章节总结':doc.title) + ' · 页间 Folio';
+  document.title = (view==='library'?'我的资料库':view==='summary'?'章节总结':doc.title) + ' · AI 沉浸式记忆训练助手';
   if (view === 'reader') {
     const task = doc.sections[p.page].checkpoint;
     if (task) bindCheckpoint(task, p.passed.includes(p.page), review, taskView(), {

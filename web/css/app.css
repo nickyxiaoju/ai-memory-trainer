@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI 沉浸式记忆练习助手 —— 基础样式
+   AI 沉浸式记忆训练助手 —— 基础样式
    阿里云天池 AI 算法大赛参赛作品
    设计取向：公益 / 教育 / 温馨；柔和绿蓝色调；对老年用户友好（大字、慢速、朗读）
    ========================================================================== */
@@ -161,10 +161,15 @@ a{color:var(--blue-700)}
 .authchip.on{background:rgba(26,107,87,.85);border-color:rgba(255,255,255,.30);color:#fff}
 .authchip .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
 
-/* 窄屏降级顺序：先收徽标，再收站点名文字，保住两个主入口与登录态胶囊完整可见 */
+/* 窄屏降级顺序：先收徽标，再收站点名文字，保住两个主入口与登录态胶囊完整可见；
+   一行放不下时整条顶栏横向滚动，不折行、不隐藏入口。用原生滚动而不是汉堡菜单：
+   没有开合状态和焦点陷阱，键盘 Tab 到屏外按钮时浏览器会自动把它滚进视野。 */
 @media (max-width:900px){.topbar-in>.badge{display:none}}
 @media (max-width:760px){
-  .topbar-in{gap:8px}
+  .topbar-in{gap:8px;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+  .topbar-in::-webkit-scrollbar{display:none}
+  .topbar-in>*{flex:0 0 auto;scroll-snap-align:start}
+  .topbar-in>.spacer{display:none}
   .logo>span:last-child{display:none}
   .navtab{padding:7px 12px;font-size:13px}
 }

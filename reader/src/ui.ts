@@ -24,7 +24,7 @@ export type Icon = keyof typeof paths;
 export function icon(name: Icon, size = 17) { return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`; }
 export function button(action: string, name: Icon, label: string, extra = '') { return `<button type="button" class="icon-button" data-act="${action}" title="${label}" aria-label="${label}" ${extra}>${icon(name)}</button>`; }
 export const two = (n: number) => String(n).padStart(2, '0');
-export function brand() { return '<span class="brand"><img src="/folio.svg" width="29" height="29" alt=""><strong>页间</strong><em>Folio</em></span>'; }
+export function brand() { return '<span class="brand"><img src="/folio.svg" width="29" height="29" alt=""><strong>AI 沉浸式记忆训练助手</strong></span>'; }
 let toastTimer: ReturnType<typeof setTimeout>;
 export function notify(message: string) { const el = document.getElementById('notice')!; el.textContent = message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3800); }
 export function ProgressIndicator(done: number, total: number) { return `<div class="meter" role="progressbar" aria-label="已通过检查点" aria-valuemin="0" aria-valuemax="${total || 1}" aria-valuenow="${done}"><i style="width:${total ? done / total * 100 : 0}%"></i></div>`; }

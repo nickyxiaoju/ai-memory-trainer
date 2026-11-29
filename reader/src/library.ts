@@ -90,7 +90,7 @@ export function DocumentLibrary(docs: ReadingDoc[], getProgress: (doc: ReadingDo
   const needle = query.trim().toLocaleLowerCase();
   const visible = group.filter(({ doc }) => [doc.title, doc.chapter, doc.format].some(text => text.toLocaleLowerCase().includes(needle)));
   return `<main id="main" class="lib-page" tabindex="-1" aria-labelledby="lib-title"><header class="lib-mast">
-    <div><p class="lib-kicker" lang="en">Folio / Library</p><h1 id="lib-title">我的资料库</h1><p class="lib-deck">阅读位置和检查点记录，随资料保存在此浏览器。</p></div>
+    <div><p class="lib-kicker">主动阅读 / 资料库</p><h1 id="lib-title">我的资料库</h1><p class="lib-deck">阅读位置和检查点记录，随资料保存在此浏览器。</p></div>
     <dl class="lib-totals"><div><dt>馆藏资料</dt><dd>${escapeHtml(two(entries.length))}</dd></div><div><dt>已读完</dt><dd>${escapeHtml(two(finished.length))}</dd></div></dl></header>
     <div class="lib-layout"><nav class="lib-filters" aria-label="资料筛选"><span class="lib-nav-label">我的书架</span>${(Object.keys(filters) as Filter[]).map(key => `<button type="button" data-act="filter" data-filter="${key}" aria-pressed="${key === filter}">${icon(key === 'recent' ? 'time' : key === 'done' ? 'check' : 'library',15)}${filters[key]}</button>`).join('')}</nav><section class="lib-catalog" aria-labelledby="lib-catalog-title"><div class="lib-catalog-head">
       <div class="lib-section-heading"><span aria-hidden="true">01</span><h2 id="lib-catalog-title">书架目录</h2></div>
@@ -127,7 +127,7 @@ export function LearningSummary(doc: ReadingDoc, p: Progress): string {
       <span><small>${escapeHtml(source)} · ${escapeHtml(method)}${mistakes.has(page) ? ' · <b>曾有误答</b>' : ''}</small><strong>${escapeHtml(title)}</strong></span><span class="summary-retry-mark">重练 ${icon('redo', 13)}</span></button></li>`;
   }).join('');
   return `<main id="main" class="summary-page" tabindex="-1" aria-labelledby="summary-title">${summaryNav()}
-    <header class="summary-mast"><p class="summary-kicker" lang="en">Folio / Reading notes</p><div class="summary-title-line"><div>
+    <header class="summary-mast"><p class="summary-kicker">主动阅读 / 学习总结</p><div class="summary-title-line"><div>
       <p class="summary-complete">${icon('check', 15)} 阅读完成 · 学习总结</p><h1 id="summary-title">${escapeHtml(doc.title)}</h1>
       <p class="summary-meta">${escapeHtml([doc.format, doc.chapter, `共 ${doc.sections.length} ${unit(doc)}`].filter(Boolean).join(' / '))}</p></div>
       <dl class="summary-total"><dt>已通过检查点</dt><dd>${escapeHtml(two(done))}${gates.length ? `<small> / ${escapeHtml(two(gates.length))}</small>` : ''}</dd></dl></div></header>

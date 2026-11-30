@@ -43,7 +43,7 @@ for (const name of modules) {
   await writeFile(join(dist, 'src', name.replace(/\.ts$/, '.js')), js);
 }
 
-for (const name of ['style.css', 'library.css']) await copyFile(join(source, name), join(dist, 'src', name));
+for (const name of ['style.css', 'library.css', 'welcome.css']) await copyFile(join(source, name), join(dist, 'src', name));
 for (const name of ['folio.svg', 'processes.pdf', 'processes-1.png', 'processes-2.png', 'processes-3.png', 'Noto-OFL.txt']) {
   await copyFile(join(publicDir, name), join(dist, name));
 }
@@ -56,11 +56,7 @@ if (!html.includes(sharedTag) || !html.includes('src="/src/main.ts"') || !html.i
   throw new Error('Reader HTML entry changed; update the static build.');
 }
 // 静态版专属的返回入口：站点根是记忆练习，这里要能走回去。
-// 只用行内样式加 reader 自己的 CSS 变量，深色模式跟着 data-theme 走，不新增样式文件；
-// 不能用 .skip-link —— 它在 :not(:focus) 时是被 clip 隐藏的，画不出可见按钮。
-const backLink = '<a href="/" style="position:fixed;z-index:9;right:18px;bottom:18px;display:inline-flex;'
-  + 'align-items:center;padding:9px 14px;border-radius:999px;background:var(--surface);color:var(--ink);'
-  + 'border:1px solid var(--strong-line);box-shadow:var(--shadow);text-decoration:none;font:13px/1.4 var(--ui)">返回记忆练习</a>';
+const backLink = '<a class="site-return" href="/">返回记忆练习</a>';
 html = html
   .replace(sharedTag, '<script>window.FOLIO_STATIC = true;</script>' + '<script src="./shared.js"></script>')
   .replace('src="/src/main.ts"', 'src="./src/main.js"')
@@ -70,10 +66,10 @@ html = html
 if (/["'`]\/(?:src\/|folio\.svg|shared\.js)/.test(html)) throw new Error('静态版 index.html 还留着站点根绝对路径。');
 await writeFile(join(dist, 'index.html'), html);
 
-for (const name of ['index.html', 'src/main.js', 'src/style.css', 'src/library.css', 'shared.js', 'processes-1.png', 'processes-2.png', 'processes-3.png', 'folio.svg', 'Noto-OFL.txt']) {
+for (const name of ['index.html', 'src/main.js', 'src/welcome.js', 'src/style.css', 'src/library.css', 'src/welcome.css', 'shared.js', 'processes-1.png', 'processes-2.png', 'processes-3.png', 'folio.svg', 'Noto-OFL.txt']) {
   const info = await stat(join(dist, name));
   if (!info.isFile() || !info.size) throw new Error(`Missing static asset: ${name}`);
 }
-console.log(`页间 Folio 静态示例已生成：${dist}`);
+console.log(`AI 沉浸式记忆训练助手 · 主动阅读静态示例已生成：${dist}`);
 console.log(`模块 ${modules.length} 个；仅内置讲义，导入仍走本机完整版。`);
 if (dist !== join(root, 'dist')) console.log('目标在 web/ 内，会随站点一起打包；站点入口是 /folio/。');

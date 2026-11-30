@@ -1,0 +1,60 @@
+.welcome-page, .welcome-page * { min-width: 0; }
+.welcome-inner {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: 0 48px max(88px, calc(80px + env(safe-area-inset-bottom)));
+  animation: welcome-appear 180ms ease-out;
+}
+.welcome-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  align-items: center;
+  gap: 64px;
+  padding-block: 64px;
+}
+.welcome-kicker { color: var(--muted); font-size: 12px; letter-spacing: .11em; }
+.welcome-kicker::before { content: ''; display: inline-block; width: 24px; border-top: 1px solid var(--strong-line); margin: 0 12px .33em 0; }
+#welcome-title { margin: 21px 0 20px; font: 600 clamp(44px, 5.4vw, 72px)/1.18 var(--serif); }
+#welcome-title em { color: var(--accent); font-style: normal; }
+.welcome-deck { max-width: 25em; color: var(--body); font: 17px/1.85 var(--serif); }
+.welcome-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+.welcome-actions button { min-height: 44px; padding-inline: 18px; border-radius: 8px; font-size: 14px; }
+.welcome-primary .ic { margin-inline-start: 4px; }
+.welcome-library { color: var(--body); border: 1px solid var(--strong-line); }
+.welcome-library:hover { background: var(--surface); color: var(--ink); }
+.welcome-meta { margin-top: 13px; font-size: 12px; color: var(--muted); }
+
+.welcome-papers { position: relative; width: 100%; max-width: 420px; aspect-ratio: 420/344; justify-self: center; pointer-events: none; }
+.welcome-sheet { position: absolute; inset: 8% 14%; border: 1px solid var(--strong-line); border-radius: 4px; }
+.sheet-back { background: var(--line); transform: rotate(-7deg); }
+.sheet-middle { background: var(--rail); transform: rotate(5deg); }
+.sheet-front { background: var(--surface); box-shadow: var(--shadow); padding: 12% 7% 5%; }
+.paper-ribbon { position: absolute; inset: -1px 12% auto auto; width: 7%; height: 21%; background: var(--primary); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 83%, 0 100%); }
+.paper-heading { width: 43%; height: 4px; margin-bottom: 12%; background: var(--strong-line); }
+.paper-paragraph { display: grid; gap: clamp(5px, 1vw, 11px); }
+.paper-paragraph i { width: 100%; height: 2px; background: var(--line); }
+.paper-paragraph i:nth-child(2) { width: 91%; }
+.paper-paragraph i:last-child { width: 69%; }
+.paper-evidence { width: 35%; height: 6px; margin-block: 9% 6%; background: var(--gold); }
+
+.welcome-steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 24px 0; margin: 0; border-block: 1px solid var(--line); }
+.welcome-steps li { display: flex; align-items: baseline; gap: 14px; }
+.welcome-steps li > span { color: var(--muted); font: 12px var(--mono); }
+.welcome-steps h2 { font: 600 19px/1.6 var(--serif); }
+.welcome-steps p, .welcome-foot { color: var(--muted); font-size: 13px; line-height: 1.85; }
+.welcome-foot { padding-top: 20px; }
+@keyframes welcome-appear { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 1039px) {
+  .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .welcome-papers { justify-self: start; }
+}
+@media (max-width: 600px) {
+  .welcome-inner { padding-inline: 20px; }
+  .welcome-hero { gap: 16px; padding-block: 32px; }
+  #welcome-title { font-size: 44px; margin-block: 14px; }
+  .welcome-deck { font-size: 16px; }
+  .welcome-actions { margin-top: 20px; gap: 10px; }
+  .welcome-papers { height: 220px; width: auto; max-width: 100%; justify-self: center; }
+  .welcome-steps { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .welcome-inner { animation: none; } }

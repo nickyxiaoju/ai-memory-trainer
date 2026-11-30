@@ -2,24 +2,71 @@
 const $ = (id) => document.getElementById(id);
 const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-/** 轻提示 */
+// A transient message belongs to one view. Don't pile previous actions on top of the passage.
+let toastTimer;
+function clearToast() {
+  clearTimeout(toastTimer);
+  $('toast').replaceChildren();
+}
 function toast(msg, kind) {
   const el = document.createElement('div');
   el.className = 'toast' + (kind ? ' ' + kind : '');
   el.textContent = msg;
-  $('toast').appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; }, 2400);
-  setTimeout(() => el.remove(), 2900);
+  clearTimeout(toastTimer);
+  $('toast').replaceChildren(el);
+  toastTimer = setTimeout(clearToast, 3200);
 }
 
 /** Loading 遮罩 */
+let veilOpener = null;
+function syncVeilInert() {
+  const blocked = $('veil').classList.contains('on') || $('quizVeil').classList.contains('on');
+  document.querySelector('.topbar').inert = $('mainContent').inert = blocked;
+}
 function showVeil(title, msg) {
   $('veilTitle').textContent = title || '正在处理…';
-  $('veilMsg').textContent = msg || 'AI 正在思考，请稍候。';
-  $('veil').classList.add('on');
+  $('veilMsg').textContent = msg || '请稍候。';
+  const veil = $('veil');
+  if (!veil.classList.contains('on')) veilOpener = document.activeElement;
+  veil.classList.add('on');
+  syncVeilInert();
+  veil.tabIndex = -1;
+  veil.focus({ preventScroll: true });
 }
 function setVeil(msg) { $('veilMsg').textContent = msg; }
-function hideVeil() { $('veil').classList.remove('on'); }
+function hideVeil() {
+  const veil = $('veil');
+  if (!veil.classList.contains('on')) return;
+  veil.classList.remove('on');
+  syncVeilInert();
+  if (veilOpener?.isConnected && !veilOpener.closest('[hidden], [inert]')) veilOpener.focus({ preventScroll: true });
+  veilOpener = null;
+}
+
+// Native dialogs own modal focus containment; remember the logical opener even if its row is redrawn.
+const panelReturns = new WeakMap();
+function openPanel(panel, first, returnTo) {
+  if (panel.open) return;
+  clearToast();
+  panel.appendChild($('toast'));
+  const opener = document.activeElement;
+  panelReturns.set(panel, returnTo || (() => opener));
+  panel.showModal();
+  first.focus({ preventScroll: true });
+  UI.panelOpen(panel);
+}
+
+function closePanel(panel) {
+  if (!panel.open) return;
+  const returnTo = panelReturns.get(panel);
+  panelReturns.delete(panel);
+  UI.panelClose(panel);
+  panel.close();
+  clearToast();
+  (document.querySelector('dialog:modal') || document.body).appendChild($('toast'));
+  const opener = returnTo && returnTo();
+  if (opener && opener.isConnected && !opener.closest('[hidden], [inert]')) opener.focus();
+}
 
 /**
  * 模态浮层里的 Tab 圈闭：走到最后一个可聚焦控件再 Tab 就回到第一个，Shift+Tab 反向。
@@ -49,6 +96,7 @@ const S = {
     nickname: '',
     avatarKey: 'leaf-01'
   },
+  practiceSource: null, // 内存中的本次来源；不写入练习记录或云端偏好
   segments: [],        // [{ text, chars, keywords, blanks:[{start,end,expected,state,attempts,firstTry,hinted}], hintsUsed }]
   idx: 0,
   startedAt: 0,
@@ -59,7 +107,7 @@ const S = {
   checkpointAt: 0,     // 50% 触发点（段落下标）
   inPractice: false,   // 是否正处在默写中：顶栏「开始学习」据此决定回准备页还是回默写页
   timerId: null,
-  kwCache: new Map(),  // 段落文本 -> 关键词数组，避免重复调用 Groq
+  kwCache: new Map(),  // 段落文本 -> { keywords, source }
   allKeywords: [],
   demoMode: false
 };
@@ -161,39 +209,32 @@ const AppConfig = {
 };
 
 /* ---------- B. 屏幕导航 / 配置持久化 ------------------------------------ */
-const SCREENS = ['screen-workbench', 'screen-legacy', 'screen-setup', 'screen-practice', 'screen-report', 'screen-auth', 'screen-profile'];
+const SCREENS = ['workbench', 'setup', 'practice', 'report', 'auth', 'profile'];
 function go(name) {
-  SCREENS.forEach(s => {
-    const el = $(s);
-    if (el) el.classList.toggle('on', s === 'screen-' + name);
-  });
-  const stepMap = { workbench: 1, legacy: 1, setup: 2, practice: 3, report: 3, auth: 0, profile: 0 };
-  $$('.stepdot').forEach(d => {
-    const n = Number(d.dataset.step);
-    d.classList.toggle('on', n <= (stepMap[name] || 0));
-  });
-  $$('.navtab').forEach(b => {
-    // workbench 和 legacy 都映射到 workbench 导航按钮；setup/practice/report 映射到 practice（专项训练）
-    const group = ({ workbench: 'workbench', legacy: 'workbench', setup: 'practice', practice: 'practice', report: 'practice', profile: 'profile' })[name] || '';
-    b.classList.toggle('on', b.dataset.goto === group);
-  });
-  // 登录态胶囊在「登录/注册」屏打开时也进入选中态（深绿 + 白字），
-  // 与两个主入口的切换行为对齐；已登录时它本来就常亮，条件里带上避免被这里关掉。
-  const chip = $('authChip');
-  if (chip) chip.classList.toggle('on', name === 'auth' || S.account.signedIn);
-  // snap-legacy 只在旧产品介绍页（有分屏吸附）时启用，工作台是普通滚动页
-  document.documentElement.classList.toggle('snap-legacy', name === 'legacy');
-  // 复习面板与调试时钟是全页单例，靠 re-parent 在工作台与练习屏右栏之间搬移；
-  // 搬完再刷新，两屏显示的必然是同一份队列状态。不 await：翻页不能被一次读库拖住。
-  if (typeof Review !== 'undefined' && (name === 'workbench' || name === 'practice')) {
-    Review.mount(name);
-    if (typeof Workbench !== 'undefined') {
-      if (name === 'workbench') Workbench.loadDocs().then(() => Workbench.renderDocs());
-      Workbench.refreshReview();
-    }
+  const next = $('screen-' + name);
+  if (!next || (!next.hidden && next.classList.contains('on'))) return;
+  clearToast();
+  for (const key of SCREENS) {
+    const el = $('screen-' + key);
+    el.hidden = el.inert = key !== name;
+    el.classList.toggle('on', key === name);
   }
-  // 三栏比原来的单列宽，练习屏把容器放宽；其余屏保持 1000px 版式不动
-  const wrap = document.querySelector('.wrap');
-  if (wrap) wrap.classList.toggle('is-wide', name === 'practice');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const group = name === 'setup' || name === 'report' ? 'practice' : name;
+  for (const button of $$('[data-goto], #authChip')) {
+    const active = (button.dataset.goto || 'auth') === group;
+    button.classList.toggle('on', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  if (name === 'setup') $('backHome').textContent = S.inPractice ? '返回当前练习' : '返回工作台';
+  if (name === 'workbench' || name === 'practice') {
+    Review.mount(name);
+    if (name === 'workbench') Workbench.loadDocs().then(() => Workbench.renderDocs());
+    Workbench.refreshReview();
+  } else if (name === 'profile') {
+    Profile.refresh();
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  next.querySelector('h1').focus({ preventScroll: true });
+  UI.enter(next);
 }

@@ -3,16 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "页间 Folio 主动阅读工作台与经典默写练习",
+  "description": "AI 沉浸式记忆训练助手：从原文阅读、逐空回想到间隔复习的在线工作台",
   "scripts": {
-    "dev": "node scripts/reader.mjs",
-    "start": "node scripts/reader.mjs",
-    "dev:classic": "node scripts/serve.mjs",
-    "build:static": "node scripts/build_static.mjs",
-    "build:web": "node scripts/build_static.mjs --out web/folio",
+    "dev": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs",
+    "dev:prototype": "node scripts/reader.mjs",
+    "build:prototype": "node scripts/build_static.mjs",
     "test": "node --experimental-strip-types --test reader/tests/*.test.mjs",
     "test:documents": "python3 -B -m unittest discover -s reader/tests",
-    "test:browser": "node reader/tests/browser.mjs desktop && node reader/tests/browser.mjs mobile"
+    "test:browser": "node reader/tests/browser.mjs desktop && node reader/tests/browser.mjs mobile",
+    "test:web": "node reader/tests/browser.mjs desktop web && node reader/tests/browser.mjs mobile web"
   },
   "engines": { "node": ">=22.13.0" }
 }

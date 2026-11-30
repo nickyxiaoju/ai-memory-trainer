@@ -98,16 +98,20 @@ const Cloud = {
    */
   async saveSession(rec) {
     if (!this.ready()) return this.skipped();
+    const uid = this.uid();
     try {
       const { data, error } = await this.client.from('sessions')
         .insert(this.sessionRow(rec)).select('id').single();
+      if (this.uid() !== uid) return this.skipped('账号已切换');
       if (error) {
         if (this.isDuplicate(error)) {
           const found = await this.client.from('sessions')
             .select('id').eq('client_id', rec.id).maybeSingle();
+          if (this.uid() !== uid) return this.skipped('账号已切换');
           if (found.error) return { ok: false, error: this.msg(found.error) };
           if (!found.data) return { ok: false, error: this.msg(error) };
           const b = await this.writeBlanks(found.data.id, rec);
+          if (this.uid() !== uid) return this.skipped('账号已切换');
           if (!b.ok) return { ok: false, cloudId: found.data.id, deduped: true, error: b.error };
           History.markSynced(rec.id, found.data.id);
           return { ok: true, cloudId: found.data.id, deduped: true };
@@ -116,6 +120,7 @@ const Cloud = {
       }
       const sessionId = data.id;
       const b = await this.writeBlanks(sessionId, rec);
+      if (this.uid() !== uid) return this.skipped('账号已切换');
       if (!b.ok) return { ok: false, cloudId: sessionId, error: b.error };
       History.markSynced(rec.id, sessionId);
       return { ok: true, cloudId: sessionId };
@@ -172,8 +177,10 @@ const Cloud = {
   /** 老账号或手工建的账号可能没有 profile 行，这里补一条再返回 */
   async loadProfile() {
     if (!this.ready()) return this.skipped();
+    const uid = this.uid();
     let { data, error } = await this.client.from('profiles')
-      .select('*').eq('id', this.uid()).maybeSingle();
+      .select('*').eq('id', uid).maybeSingle();
+    if (this.uid() !== uid) return this.skipped('账号已切换');
     if (error) return { ok: false, error: this.msg(error) };
     if (!data) {
       const ins = await this.client.from('profiles').insert({
@@ -216,6 +223,7 @@ const Cloud = {
     if (!this.ready()) return this.skipped();
     if (this.migrating) return { ok: false, error: '同步正在进行中，请稍候' };
     this.migrating = true;
+    const uid = this.uid();
     let done = 0, failed = 0, lastError = '';
     try {
       const queue = History.pending();
@@ -223,6 +231,7 @@ const Cloud = {
         if (onProgress) onProgress(i, queue.length, '');
         const rec = Object.assign({}, queue[i], { sourceKind: 'migration' });
         const r = await this.saveSession(rec);
+        if (this.uid() !== uid) return this.skipped('账号已切换，同步已停止');
         if (r.ok) done++; else { failed++; lastError = r.error; }
       }
       if (onProgress) onProgress(queue.length - failed, queue.length, lastError);

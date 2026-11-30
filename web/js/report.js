@@ -1,77 +1,79 @@
 /* ---------- H. 启动练习 / 报告 / 朗读 ---------------------------------- */
 
 async function startPractice() {
-  // 练习册有选中项时直接用选中内容（不填文本框）；新输入/OCR 会清掉选中项，于是回退到文本框
-  const raw = ((typeof Book !== 'undefined' && Book.selectedText) || $('srcText').value).trim();
-  if (!raw) { toast('请先在练习册里选一篇，或粘贴文本 / 上传图片识别文字', 'warn'); return; }
+  const selected = Book.selectedText;
+  const raw = (selected || $('srcText').value).trim();
+  if (!raw) { toast('先选一篇练习册材料，或输入一段文字。', 'warn'); return; }
+  const title = selected ? Book.selectedTitle : $('textTitle').value.trim();
+  if (selected && Book.selectedBuiltTitle) {
+    const builtTitle = Book.selectedBuiltTitle;
+    return Workbench.openDoc(null, () => Workbench.resolveDocument(raw, builtTitle));
+  }
+  return startText(raw, title);
+}
+
+function startText(raw, title) {
+  return App.startOnce(() => {
+    const parts = splitSegments(raw);
+    if (!parts.length) { toast('没有可分段的文本。', 'warn'); return; }
+    const existing = !title && Store.book().find(item => item.text === raw);
+    return beginPractice({ kind: 'text', text: raw, title: title || (existing && existing.title) || titleFromText(raw) }, parts);
+  });
+}
+
+function repeatPractice() {
+  const src = S.practiceSource;
+  return src.kind === 'document' ? Workbench.openDoc(src.docId) : startText(src.text, src.title);
+}
+
+/** 两个入口在选材成功后才替换旧会话；教材保留检查点，专项练习沿用原闯关设置。 */
+async function beginPractice(source, parts, checkpoints = []) {
+  if (!App.allowReplace()) return;
+  const isDoc = source.kind === 'document';
   S.demoMode = $('demoMode').checked;
   saveCfg();
-
-  // 练习册里选中的是内置讲义时，它就该是一本真教材：走 openDoc 才有 docId 与检查点。
-  // 落到下面这条通用路径的话 S.docId 会被清空，写完空也排不进复习计划（阶段 4 验收缺口）。
-  if (typeof Book !== 'undefined' && Book.selectedText && Book.selectedBuiltTitle) {
-    try {
-      await Workbench.openDoc(await Workbench.resolveDocument(Book.selectedText, Book.selectedBuiltTitle));
-    } catch (e) {
-      toast('内置讲义打不开：' + (e && e.message ? e.message : e), 'err');
-    }
-    return;
-  }
-
-  Store.addToBook(raw);   // 练过的原文收进本机练习册（不上传），下次可直接复用
-
-  const segs = splitSegments(raw);
-  if (!segs.length) { toast('文本太短，无法分段', 'warn'); return; }
-
-  // 只重置练习态字段；S.account 由 auth.js 独占，「再练一遍」不得清空账号状态
-  // 专项训练不属于任何一本教材：清掉 docId，否则写完空会把记录挂到上一本教材的检查点上
-  S.docId = null;
-  S.checkpoints = null;
-  S.segments = segs.map(t => ({ text: t, chars: Array.from(t), keywords: null, blanks: [], hintsUsed: 0 }));
+  if (!isDoc) Store.addToBook(source.text, source.title);
+  S.practiceSource = source;
+  S.docId = isDoc ? source.docId : null;
+  S.checkpoints = isDoc ? checkpoints : null;
+  S.segments = parts.map((part, i) => {
+    const id = isDoc ? (part.id || source.docId + '-s' + i) : null;
+    const text = isDoc ? part.text : part;
+    const own = isDoc ? checkpoints.filter(c => c.segmentId === id).map(c => c.answer) : [];
+    return { id, text, chars: Array.from(text), keywords: own.length ? own : null,
+      keywordSource: own.length ? '教材检查点' : '', blanks: [], prepared: false, hintsUsed: 0, done: false };
+  });
   S.idx = 0;
   S.startedAt = Date.now();
-  S.errTotal = 0;
-  S.hintUsed = 0;
-  S.quizTry = 0;
-  S.quizDone = !$('optQuiz').checked;
+  S.errTotal = S.hintUsed = S.quizTry = 0;
+  S.checkpointAt = !isDoc && $('optQuiz').checked ? Math.max(1, Math.round(parts.length / 2)) : Infinity;
+  S.quizDone = S.checkpointAt === Infinity;
   S.quizResult = null;
   S.inPractice = true;
-  S.checkpointAt = Math.max(1, Math.round(S.segments.length * 0.5));
-  if (!$('optQuiz').checked) S.checkpointAt = Infinity;
-
-  go('practice');
-  $('passage').innerHTML = '<div class="t-loading" role="status">正在准备第一段…</div>';
-  $('progLabel').textContent = '共 ' + S.segments.length + ' 段';
-  $('kwTags').innerHTML = '';
-  $('blankTip').className = 'tip info';
-  $('blankTip').textContent = '第一段正在准备，稍等一两秒。';
   clearInterval(S.timerId);
   S.timerId = setInterval(() => { $('stTime').textContent = mmss(Date.now() - S.startedAt); }, 1000);
   $('stTime').textContent = '00:00';
-  $('stTyped').textContent = '0';
-  $('stErr').textContent = '0';
-  $('hintLeft').textContent = HINT_BUDGET;
-
-  // 首段（含 AI 挖空）
+  go('practice');
   await loadSegment(0);
-  toast('共 ' + segs.length + ' 段，把灰框里的空凭记忆填上');
 }
 
 function finish() {
-  if (!S.inPractice) return;          // 防止连点/回车重复落一份记录
+  if (!S.inPractice || !S.segments.every(seg => seg.done)) return;
   clearInterval(S.timerId);
   S.inPractice = false;
+  advancing = false;
   // 报告页与历史记录共用同一份数字，避免「屏幕上的正确率」与「存下来的正确率」不一致
   const rec = App.persist(true) || History.build(true);
   const acc = rec.accuracy;
+  $('reportSource').textContent = rec.title;
+  $('rFirst').textContent = rec.firstTryCorrect + ' / ' + rec.totalBlanks;
   $('rSeg').textContent = rec.segmentsDone + ' / ' + rec.segmentCount;
   $('rAcc').textContent = acc + '%';
   const bl = rec.totalBlanks | 0, firstOk = rec.firstTryCorrect | 0;
   const retry = rec.retryCorrect | 0, hinted = rec.hintedBlanks | 0;
   if (rec.accuracyKind === 'blank') {
-    $('rAccNote').textContent = '正确率按填空计算：本次共 ' + bl + ' 个空，'
-      + '第一次离开就写对 ' + firstOk + ' 个，改过之后才写对 ' + retry + ' 个，'
-      + '用过提示 ' + hinted + ' 个（提示次数合计 ' + rec.hintUsed + ' 次）。';
+    $('rAccNote').textContent = '共 ' + bl + ' 个空：首次写对 ' + firstOk + ' 个，修改后写对 '
+      + retry + ' 个，用过提示 ' + hinted + ' 个。';
   } else {
     $('rAccNote').textContent = '本次没有可统计的空（文本里没挖出可填的实词），正确率暂按写对字数与错误次数计算。';
   }
@@ -80,25 +82,14 @@ function finish() {
   $('rQuiz').textContent = rec.quizResult === 'ok' ? '已通过'
     : rec.quizResult === 'skipped' ? '已跳过'
     : rec.quizResult === 'none' ? '未遇到闯关' : '未通过';
-  $('reportLead').textContent = acc >= 90 ? '表现非常稳，短时记忆已经转化成较牢固的长时记忆。'
-                               : acc >= 70 ? '整体不错，个别字词还需再巩固一轮。'
-                               : '别急，记忆本身就是重复提取的过程，我们放慢速度再来一遍。';
+  $('reportLead').textContent = '已完成本次练习。以下统计来自刚才的逐空作答。';
   const allKw = rec.keywords || [];
   $('rKws').innerHTML = allKw.length ? allKw.slice(0, 12).map(k => '<span class="kwtag">' + escapeHtml(k) + '</span>').join('')
                                       : '<span class="muted">本次未使用关键词挖空</span>';
   const advice = [];
-  const miss = bl - firstOk;
-  if (rec.accuracyKind === 'blank') {
-    if (miss > 0 && firstOk === 0) advice.push('这次空几乎都没第一次就写对，建议把每段长度调小一档，先把「一次记一小块」练稳。');
-    else if (miss > firstOk) advice.push('有 ' + miss + ' 个空是改过或靠提示才填上的，下一轮只看这些词、不回看原文，先建立提取线索。');
-    else if (bl && firstOk / bl >= 0.8) advice.push('大多数空第一次就写对了，可以试着把每段长度调大一档，提高单次练习的信息量。');
-    if (hinted > 0) advice.push('其中 ' + hinted + ' 个空用了逐字提示，下一轮把提示留到最后一次机会再用，让回忆先跑一遍。');
-    if (retry > 0) advice.push('有 ' + retry + ' 个空是删掉重打才写对的，说明字形已经接近了，睡前再默一遍这几个词就能固化。');
-  } else if (acc < 80) advice.push('把错误集中的段落单独再默写一遍，第二轮只看关键词、不看原文。');
-  if (rec.hintUsed > 3) advice.push('提示用得较多，建议下一轮减少提示，并把每段先用朗读听一遍再默写。');
-  advice.push('间隔复习效果更好：10 分钟后再练一次，今晚睡前练第三次。');
-  if (rec.totalChars > 300) advice.push('内容较长，可以拆成两次练习，每次 10–15 分钟更利于保持注意力。');
-  advice.push('长辈练习时建议开启「大字模式 + 自动朗读」，并由家人陪同，把内容与日常生活联系起来。');
+  if (retry || hinted) advice.push('再练这份材料时，先回想刚才改过或用过提示的词。');
+  if (S.practiceSource.kind === 'document') advice.push('在工作台查看教材检查点的复习日期，到期后可以逐项回想。');
+  else advice.push('这份原文已收进专项练习册。下次可以从练习册选中它再练。');
   $('rAdvice').innerHTML = advice.map(a => '<li>' + escapeHtml(a) + '</li>').join('');
   go('report');
 }

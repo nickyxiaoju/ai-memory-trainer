@@ -52,15 +52,23 @@ const Profile = {
   localRows: [],
   prefs: null,
   detail: null,
-  loading: false,
+  loadingUid: null,
+  owner: null,
   signedIn: false,
 
   /* ---------- 页面主刷新 ---------- */
   async refresh() {
     const signedIn = !!(S.account.signedIn && Cloud.ready());
     this.signedIn = signedIn;
-    // 未登录也要能看到本机统计与历史：需求里的「累计次数/字数/正确率/打卡/历史/详情/删除」
-    // 在本地模式下同样成立，只是数据只存在这台浏览器，因此只有账号资料卡与云端按钮需要隐藏。
+    const uid = S.account.userId;
+    if (this.owner !== uid) {
+      this.owner = uid;
+      this.cloudRows = [];
+      this.closeDetail();
+      $('pNick').value = '';
+      $('pEmail').textContent = S.account.email;
+      $('pJoined').textContent = '—';
+    }
     $('pGuest').hidden = signedIn;
     $('pBody').hidden = false;
     $('pAcctCard').hidden = !signedIn;
@@ -69,24 +77,24 @@ const Profile = {
     this.localRows = History.pending();
     if (!signedIn) {
       this.cloudRows = [];
-      $('pGuestMode').textContent = !AppConfig.enabled
-        ? '本地模式：' + (AppConfig.reason || '未配置后端') + '，练习数据只留在本机'
-        : AppConfig.tables === 'missing'
-          ? '账号服务能连上，但数据表还没建（执行 sql/001_init.sql 后就能同步）；当前未登录，记录只在本机'
-          : AppConfig.reach === 'down'
-            ? '账号服务当前连不上（' + (AppConfig.reachMsg || '未知原因') + '）；当前未登录，记录只在本机'
-            : '账号服务已配置，登录后即可同步（当前未登录）';
+      $('pGuestMode').textContent = '访客 · 记录保存在此浏览器。' + (!AppConfig.enabled
+        ? '账号服务：' + AppConfig.reason + '。'
+        : AppConfig.tables === 'missing' ? '账号数据表尚未建立，暂不能同步。'
+        : AppConfig.reach === 'down' ? '账号服务暂时无法连接：' + AppConfig.reachMsg
+        : '可登录自己的账号同步记录。');
       this.renderStats();
       this.renderHistory();
       this.renderSyncInfo();
       return;
     }
-    if (this.loading) return;
-    this.loading = true;
-    const prev = $('profileState').textContent;
+    if (this.loadingUid === uid) return;
+    this.loadingUid = uid;
+    this.renderStats();
+    this.renderHistory();
     $('profileState').textContent = '正在读取云端数据…';
     try {
       const p = await Cloud.loadProfile();
+      if (uid !== S.account.userId) return;
       this.prefs = p.ok ? (p.data.prefs || {}) : {};
       if (p.ok) {
         S.account.nickname = p.data.nickname || Auth.nickname();
@@ -96,17 +104,19 @@ const Profile = {
         $('pJoined').textContent = p.data.created_at ? localDateOf(new Date(p.data.created_at).getTime()) : '未知';
         this.buildAvatarSelect();
         this.renderAvatar();
+        App.renderChip();
       }
       const list = await Cloud.listSessions(500);
+      if (uid !== S.account.userId) return;
       this.cloudRows = list.ok ? list.data : [];
-      if (!list.ok) $('profileState').textContent = '云端读取失败：' + list.error;
       this.localRows = History.pending();
       this.renderStats();
       this.renderHistory();
-      $('profileState').textContent = list.ok ? '数据已更新' : (prev || '');
+      $('profileState').textContent = !list.ok ? '历史读取失败：' + list.error
+        : !p.ok ? '账号资料读取失败：' + p.error : '数据已更新';
       this.renderSyncInfo();
     } finally {
-      this.loading = false;
+      if (this.loadingUid === uid) this.loadingUid = null;
     }
   },
 
@@ -150,14 +160,11 @@ const Profile = {
     const pending = this.localRows.length;
     $('statNote').textContent = note + (pending ? (this.signedIn
       ? ' 另有 ' + pending + ' 条记录只在本机，点下方按钮可同步到云端。'
-      : ' 以上 ' + pending + ' 条记录全部只存在这台浏览器里，登录后可以同步到你自己的账号。') : '');
+      : ' 以上 ' + pending + ' 条记录保存在此浏览器。') : '');
     const ex = [
-      this.signedIn
-        ? '密码由 Supabase 认证服务加密保管，本项目不读取、不保存、不上传你的密码。'
-        : '当前未登录：下面的统计与历史只存在这台浏览器的本地存储里，清空浏览器数据就会丢失。',
-      '你的 Hugging Face 与 Groq 密钥只存在这台浏览器的本地存储里，换设备需要重新填写，也不会同步到云端。',
-      '练习记录只保存统计与关键词明细，不保存原文全文；第三方推理调用只发送需要分析的文本片段。',
-      '每条数据都开启了行级安全策略，只有你自己的账号能读写；注销账号会级联删除全部记录。'
+      '访客记录保存在此浏览器。清空浏览器数据会丢失未同步的记录。',
+      '只有勾选「记住密钥」才会在此浏览器保存模型密钥。密钥不随账号同步。',
+      '账号同步包含统计和逐空明细，不包含整篇教材。使用在线识别或模型分析时，相应图片或文本片段会发送至所选服务。'
     ];
     $('pExplain').innerHTML = ex.map(t => '<li>' + escapeHtml(t) + '</li>').join('');
   },
@@ -204,7 +211,8 @@ const Profile = {
         '<span class="hnum">' + acc + '</span>' +
         '<span class="hnum">' + mmss(r.duration_ms || 0) + '</span>' +
         tag + part +
-        '<button class="btn sm ghost" data-detail="' + escapeHtml(r.id) + '">详情</button>' +
+        '<button type="button" class="btn sm ghost" data-detail="' + escapeHtml(r.id) + '" aria-label="查看详情：' +
+          escapeHtml(r.source_title || '未命名练习') + '">详情</button>' +
       '</div>';
     }).join('');
     $$('#historyList [data-detail]').forEach(btn => {
@@ -217,7 +225,7 @@ const Profile = {
     const el = $('syncInfo');
     if (!el) return;
     if (!this.signedIn) {
-      el.textContent = '未登录：记录只在本机，不会上传到任何服务器。';
+      el.textContent = '访客 · 记录保存在此浏览器，尚未同步。';
       return;
     }
     el.textContent = pending
@@ -229,9 +237,19 @@ const Profile = {
   /* ---------- 详情 ---------- */
   async openDetail(id) {
     const card = $('sessionDetail');
-    card.hidden = false;
-    $('detailState').textContent = '正在读取…';
     const local = this.localRows.find(r => r.id === id);
+    const detail = { id, local: !!local };
+    this.detail = detail;
+    const findOpener = () => {
+      const buttons = $$('#historyList [data-detail]');
+      return buttons.find(b => b.dataset.detail === id) || buttons[0] || $('screen-profile').querySelector('h1');
+    };
+    openPanel(card, $('detailClose'), findOpener);
+    $('detailTitle').value = '';
+    $('detailBlanks').replaceChildren();
+    $('detailMeta').textContent = '';
+    $('btnDeleteSession').disabled = $('btnRename').disabled = $('detailTitle').disabled = true;
+    $('detailState').textContent = '正在读取…';
     let blanks = [], meta = '', title = '';
     if (local) {
       blanks = (local.blanks || []).map(b => ({
@@ -241,9 +259,10 @@ const Profile = {
       title = local.title;
       meta = '这条记录还在本机（未同步）：' + local.localDate + ' · ' + local.totalChars + ' 字 · ' +
              (local.totalBlanks || 0) + ' 个关键词空 · 用时 ' + mmss(local.durationMs);
-      $('detailState').textContent = '未同步记录：同步到云端后即可长期保存';
+      $('detailState').textContent = '此记录保存在当前浏览器。';
     } else {
       const r = await Cloud.sessionDetail(id);
+      if (this.detail !== detail) return;
       if (!r.ok) { $('detailState').textContent = r.error; return; }
       const row = r.data;
       blanks = (row.blanks || []).slice().sort((a, b) => a.segment_index - b.segment_index || a.blank_index - b.blank_index);
@@ -253,22 +272,21 @@ const Profile = {
              ' · ' + this.quizText(row.quiz_result) + (row.completed ? '' : ' · 中途退出');
       $('detailState').textContent = '';
     }
-    this.detail = { id: id, local: !!local };
+    $('btnDeleteSession').disabled = $('btnRename').disabled = $('detailTitle').disabled = false;
     $('detailTitle').value = title || '';
     $('detailMeta').textContent = meta;
     const tbody = blanks.length ? blanks.map(b =>
       '<tr><td class="mono">' + (b.segment_index + 1) + '-' + (b.blank_index + 1) + '</td>' +
       '<td>' + escapeHtml(b.keyword) + '</td>' +
-      '<td class="' + (b.first_try_correct ? 'ok' : 'bad') + '">' + (b.first_try_correct ? '首次写对' : '改过才对') + '</td>' +
+      '<td class="' + (b.first_try_correct ? 'ok' : 'bad') + '">' + (b.first_try_correct ? '首次写对' : '首次未写对') + '</td>' +
       '<td class="mono">' + (b.attempts === null || b.attempts === undefined ? '未统计' : b.attempts) + '</td>' +
       '<td>' + (b.hint_used ? '用过提示' : '没用提示') + '</td></tr>'
-    ).join('') : '<tr><td colspan="5" class="muted">这条记录没有逐空明细：整段默写阶段只按关键词位置判断首次是否写对，逐空尝试次数在行内挖空版本起记录。</td></tr>';
+    ).join('') : '<tr><td colspan="5" class="muted">这条记录没有逐空明细。</td></tr>';
     $('detailBlanks').innerHTML =
       '<thead><tr><th>段-空</th><th>关键词</th><th>首次</th><th>尝试</th><th>提示</th></tr></thead><tbody>' + tbody + '</tbody>';
-    card.scrollIntoView({ block: 'nearest' });
   },
 
-  closeDetail() { $('sessionDetail').hidden = true; this.detail = null; },
+  closeDetail() { this.detail = null; closePanel($('sessionDetail')); },
 
   async renameDetail() {
     if (!this.detail) return;
@@ -279,14 +297,16 @@ const Profile = {
       const hit = list.find(r => r.id === this.detail.id);
       if (!hit) { $('detailState').textContent = '这条本机记录已不存在'; return; }
       hit.title = clean;
-      Store.saveHistory(list);
+      if (!Store.saveHistory(list)) { $('detailState').textContent = '名称未保存：浏览器存储不可写。'; return; }
       this.localRows = History.pending();
-      $('detailState').textContent = '已改名为本机记录，同步到云端时会带上新名称';
+      $('detailState').textContent = '本机记录名称已更新。';
       this.renderHistory();
       this.renderStats();
       return;
     }
-    const r = await Cloud.renameSession(this.detail.id, clean);
+    const detail = this.detail;
+    const r = await Cloud.renameSession(detail.id, clean);
+    if (this.detail !== detail) return;
     $('detailState').textContent = r.ok ? '已更新名称' : r.error;
     if (r.ok) {
       const hit = this.cloudRows.find(x => x.id === this.detail.id);
@@ -302,37 +322,42 @@ const Profile = {
     if (this.detail.local) {
       if (!confirm('删除这条只存在本机的记录吗？\n\n' + name)) return;
       const kept = Store.history().filter(r => r.id !== this.detail.id);
-      Store.saveHistory(kept);
+      if (!Store.saveHistory(kept)) { $('detailState').textContent = '删除失败：浏览器存储不可写。'; return; }
       this.localRows = History.pending();
-      this.closeDetail();
       this.renderStats();
       this.renderHistory();
       this.renderSyncInfo();
+      this.closeDetail();
       toast('已删除本机记录');
       return;
     }
     if (!confirm('删除这条练习记录吗？它的逐空明细会一起删除，且无法恢复。\n\n' + name)) return;
-    const r = await Cloud.deleteSession(this.detail.id);
+    const detail = this.detail;
+    const r = await Cloud.deleteSession(detail.id);
+    if (this.detail !== detail) return;
     if (!r.ok) { $('detailState').textContent = r.error; return; }
     this.cloudRows = this.cloudRows.filter(x => x.id !== this.detail.id);
     $('detailState').textContent = '已删除';
-    this.closeDetail();
     this.renderStats();
     this.renderHistory();
+    this.closeDetail();
     toast('记录已删除');
   },
 
   /* ---------- 资料保存 ---------- */
   async saveProfile() {
+    const uid = S.account.userId;
     $('profileState').textContent = '保存中…';
     const r = await Cloud.saveProfile({
       nickname: $('pNick').value.trim() || '记忆练习者',
       avatar_key: $('pAvatar').value
     });
+    if (uid !== S.account.userId) return;
     if (r.ok) {
       S.account.nickname = r.data.nickname;
       S.account.avatarKey = r.data.avatar_key;
       this.renderAvatar();
+      App.renderChip();
       $('profileState').textContent = '资料已保存';
     } else {
       $('profileState').textContent = '保存失败：' + r.error;
@@ -340,22 +365,30 @@ const Profile = {
   },
 
   /* ---------- 同步本机记录 ---------- */
-  async syncNow(viaSheet) {
+  async syncNow() {
+    if (Cloud.migrating) return;
+    const uid = S.account.userId;
     const pending = History.pending().length;
-    if (!pending) { toast('本机没有待同步的记录'); this.renderSyncInfo(); return; }
+    if (!pending) { this.closeSheet(); this.renderSyncInfo(); return; }
+    $('btnMigrateYes').disabled = $('btnMigrateNo').disabled = true;
     $('migrateState').hidden = false;
     $('migrateState').className = 'tip info';
     $('migrateState').textContent = '正在同步 0 / ' + pending + ' 条…';
     const r = await Cloud.migratePending((done, total, err) => {
       $('migrateState').textContent = '已同步 ' + done + ' / ' + total + ' 条' + (err ? '：' + err : '');
     });
+    $('btnMigrateYes').disabled = $('btnMigrateNo').disabled = false;
+    if (uid !== S.account.userId) return;
     if (!r.ok && r.error && !r.done) {
       $('migrateState').className = 'tip warn';
       $('migrateState').textContent = '同步没有成功：' + r.error;
       toast('同步失败，记录仍在本机', 'warn');
     } else {
       toast(r.failed ? ('已同步 ' + r.done + ' 条，' + r.failed + ' 条失败并保留在本机') : ('本机记录已全部同步（' + r.done + ' 条）'));
-      if (!viaSheet) this.closeSheet();
+      if (r.ok) {
+        this.renderSyncInfo();
+        this.closeSheet();
+      }
       await this.refresh();
     }
     return r;
@@ -364,13 +397,13 @@ const Profile = {
   openSheet() {
     const pending = History.pending().length;
     if (!pending) return false;
-    $('migrateDesc').textContent =
-      '检测到这台设备上有 ' + pending + ' 条练习记录还没有同步到你的账号。' +
-      '需要说明的是：更早的版本没有保存任何练习历史，所以这里通常只会包含你从今天开始的记录。';
+    $('migrateDesc').textContent = '此浏览器有 ' + pending + ' 条练习记录尚未同步到你的账号。';
     $('migrateState').hidden = true;
-    $('migrateVeil').classList.add('on');
-    $('btnMigrateYes').focus();
+    const opener = document.activeElement;
+    openPanel($('migrateVeil'), $('btnMigrateYes'), () =>
+      opener?.isConnected && opener !== document.body && !opener.closest('[hidden], [inert]') && !opener.disabled
+        ? opener : document.querySelector('.screen.on h1'));
     return true;
   },
-  closeSheet() { $('migrateVeil').classList.remove('on'); }
+  closeSheet() { closePanel($('migrateVeil')); }
 };

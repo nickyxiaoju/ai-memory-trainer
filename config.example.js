@@ -2,16 +2,15 @@
  * ==========================================================================
  * 后端配置模板（本文件入库，可公开）
  *
- * 用法：把本文件复制一份命名为 config.js，只改 config.js。
- *      config.js 已写进 .gitignore，不会被提交，也不会被打包进代码仓库。
- *
- *      cp web/js/config.example.js web/js/config.js
+ * 用法：从仓库根目录复制模板，只编辑生成的 web/js/config.js。
+ *      cp config.example.js web/js/config.js
+ *      config.js 不入库；发布平台会打包整个 web/，发布前必须核对其内容。
  *
  * 这里只允许出现 Supabase 的 anon key（前端公钥）。
  *  绝对不要把 service_role key 写进来 —— 它可以绕过 RLS 读写所有人的数据，
  *    任何能打开浏览器的人都能从页面里拿到它。本项目不使用任何服务端密钥。
- *  Hugging Face Token 与 Groq API Key 不写在这里，它们只存在浏览器
- *    localStorage 里（见 js/store.js），代码仓库中永远不出现。
+ *  Hugging Face Token 与 Groq API Key 由使用者在模型连接页填写，只有主动
+ *  选择记住才存入此浏览器。不把这些密钥写入代码或部署目录。
  * ==========================================================================
  */
 window.APP_CONFIG = {

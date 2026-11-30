@@ -122,7 +122,7 @@ const Auth = {
 
   /** 统一的请求包装：连点时直接拒绝，异常统一转成中文 */
   async call(fn) {
-    if (!this.enabled) return { ok: false, off: true, error: '本地模式：尚未配置 Supabase 账号服务' };
+    if (!this.enabled) return { ok: false, off: true, error: '账号服务不可用：' + AppConfig.reason };
     if (this.busy) return { ok: false, error: '请等待上一次操作完成' };
     this.busy = true;
     try {

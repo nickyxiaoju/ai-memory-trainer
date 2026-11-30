@@ -187,7 +187,6 @@ async function aiKeywords(text) {
   let kws = null;
   if (!S.demoMode && $('groqKey').value.trim()) {
     try {
-      $('aiState').textContent = 'AI 正在挑选关键词…';
       const j = await groqJSON(
         '你是教育记忆训练助手，擅长从文本中挑出最值得被“挖空”考核的关键信息。',
         '下面是一段供学生或老人默写背诵的文本。请挑出 1 到 2 个最核心的关键词（优先：人名、地名、年份或数字等关键数据、最能体现主旨的词组）。\n' +
@@ -204,8 +203,9 @@ async function aiKeywords(text) {
       kws = null;
     }
   }
-  if (!kws) kws = localKeywords(text);
-  S.kwCache.set(text, kws);
-  $('aiState').textContent = (S.demoMode || !$('groqKey').value.trim()) ? '挖空来源：本地算法' : '挖空来源：Groq AI';
-  return kws;
+  const result = kws
+    ? { keywords: kws, source: 'Groq AI' }
+    : { keywords: localKeywords(text), source: '本机算法' };
+  S.kwCache.set(text, result);
+  return result;
 }

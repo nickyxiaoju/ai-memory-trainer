@@ -57,7 +57,6 @@ async function aiQuiz(practiced) {
   return localQuiz(practiced);
 }
 
-/** 判分：填空题宽松匹配（去空格、忽略英文大小写、忽略标点差异） */
 /** 填空题判分：只看字母/数字/汉字，忽略空格与全半角标点差异，英文不区分大小写 */
 function judgeFill(user, ans) {
   const key = (s) => Array.from(String(s == null ? '' : s)).filter(c => /[\p{L}\p{N}]/u.test(c)).join('').toLowerCase();
@@ -68,15 +67,18 @@ function judgeFill(user, ans) {
 /* ---------- 闯关测验 UI ------------------------------------------------ */
 let currentQuiz = null;
 async function runCheckpointQuiz() {
-  const practiced = S.segments.slice(0, S.idx + 1);
-  showVeil('AI 正在出题…', '根据你刚刚练过的 ' + practiced.length + ' 段内容生成一道闯关题。');
+  const session = S.segments;
+  const practiced = session.slice(0, S.idx + 1);
+  const trigger = document.activeElement;
+  showVeil('正在准备闯关题…', '从刚才完成的 ' + practiced.length + ' 段内容中出一道题。');
   let q = null;
   try { q = await aiQuiz(practiced); } catch (e) { toast('出题失败：' + friendlyErr(e), 'err'); }
+  if (!S.inPractice || S.segments !== session) return 'quit';
   hideVeil();
   if (!q) { toast('未能生成题目，已跳过闯关'); S.quizResult = 'skipped'; return; }
   currentQuiz = q;
   $('qBody').textContent = q.question;
-  $('qTry').textContent = q.source ? '出处：' + q.source : '';
+  $('qTry').textContent = '根据刚才练过的内容作答。';
   const area = $('qArea');
   area.innerHTML = '';
   if (q.type === 'choice') {
@@ -97,20 +99,36 @@ async function runCheckpointQuiz() {
     });
     $('qSubmit').dataset.kind = 'choice';
   } else {
-    area.innerHTML = '<input class="inp" id="qFill" placeholder="把 ______ 处的内容打出来" autocomplete="off" />';
+    const input = document.createElement('input');
+    input.className = 'inp';
+    input.id = 'qFill';
+    input.placeholder = '填写空缺的内容';
+    input.setAttribute('aria-label', '闯关题答案');
+    input.autocomplete = 'off';
+    let composing = false;
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => { composing = false; });
+    input.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.isComposing || composing || e.keyCode === 229 || e.repeat) return;
+      e.preventDefault();
+      submitQuiz();
+    });
+    area.appendChild(input);
     $('qSubmit').dataset.kind = 'fill';
   }
-  $('qSkipBtn').style.display = 'none';   // 仅在多次答错后给出“先跳过”出口，避免演示卡死
-  return openQuizVeil();                  // 交给 advanceSegment 等待：答完之前不会翻页
+  $('qSkipBtn').hidden = true;
+  return openQuizVeil(trigger);
 }
 
 /* ---------- 闯关浮层的开关：把「答完才放行」做成 Promise ---------- */
 let quizGate = null;        // resolve('ok'|'skipped'|'quit')；题目没能出出来时为 null，调用方直接放行
 let quizReturnTo = null;    // 浮层打开前的焦点，关闭后还回去
 
-function openQuizVeil() {
-  quizReturnTo = document.activeElement;
+function openQuizVeil(trigger) {
+  quizReturnTo = trigger;
+  clearToast();
   $('quizVeil').classList.add('on');
+  syncVeilInert();
   const first = $('qArea').querySelector('input');
   if (first) first.focus();
   return new Promise(res => { quizGate = res; });
@@ -118,13 +136,23 @@ function openQuizVeil() {
 
 function closeQuizVeil(how) {
   $('quizVeil').classList.remove('on');
+  syncVeilInert();
+  currentQuiz = null;
   const r = quizGate; quizGate = null;
   if (r) r(how);
   const back = quizReturnTo; quizReturnTo = null;
   if (back && back.focus && document.contains(back)) back.focus();
 }
 
+function skipQuiz() {
+  if (!quizGate || !S.inPractice || S.quizTry < 3) return;
+  S.quizResult = 'skipped';
+  closeQuizVeil('skipped');
+  toast('已跳过这道闯关题。');
+}
+
 function submitQuiz() {
+  if (!quizGate || !S.inPractice || !currentQuiz) return;
   const kind = $('qSubmit').dataset.kind;
   let val = '';
   if (kind === 'choice') { const r = document.querySelector('input[name="qr"]:checked'); if (!r) { toast('请先选一个答案', 'warn'); return; } val = r.value; }
@@ -138,15 +166,8 @@ function submitQuiz() {
     return;
   }
   S.quizTry = (S.quizTry || 0) + 1;
-  $('qTry').textContent = '答错了，再想想～（第 ' + S.quizTry + ' 次尝试）' + (currentQuiz.source ? ' 提示：内容出自「' + currentQuiz.source.slice(0, 40) + '…」' : '');
-  if (S.quizTry >= 3) {
-    $('qSkipBtn').style.display = '';
-    if (kind === 'fill') {
-      $('qFill').value = currentQuiz.answer;
-      toast('已为你填入正确答案，请点“提交答案”继续');
-      $('qTry').textContent = '正确答案：' + currentQuiz.answer;
-    } else {
-      toast('正确选项是 ' + currentQuiz.answer + '，请选中后提交');
-    }
-  } else { toast('还差一点，再看一眼题目', 'warn'); }
+  $('qTry').textContent = '第 ' + S.quizTry + ' 次作答未通过。可以修改答案再提交。'
+    + (S.quizTry >= 3 ? '也可以跳过本题。' : '');
+  $('qSkipBtn').hidden = S.quizTry < 3;
+  if (kind === 'fill') $('qFill').focus();
 }

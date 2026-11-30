@@ -71,12 +71,12 @@ const Store = {
       if (!(k in p)) return;
       const el = $(k);
       if (!el) return;
-      if (el.type === 'checkbox') el.checked = !!p[k]; else el.value = p[k];
+      if (el.type === 'checkbox') el.checked = !!p[k];
+      else if (k !== 'fontStyle' || p[k] === 'hand' || p[k] === 'sans') el.value = p[k];
     });
     S.demoMode = !!$('demoMode').checked;
-    const big = $('optBig').checked;
-    document.documentElement.style.setProperty('--fs', big ? '22px' : '18px');
-    document.documentElement.classList.toggle('t-big', big);
+    document.documentElement.classList.toggle('t-big', $('optBig').checked);
+    Fonts.apply();
   },
 
   /* ---------- 历史 ---------- */
@@ -104,7 +104,9 @@ const Store = {
   },
   saveBook(list) {
     const trimmed = list.slice(0, this.BOOK_LIMIT);
-    if (!this.write(this.key(this.BASE_BOOK), trimmed)) toast('本机存储写入失败，练习册没能保存', 'warn');
+    const saved = this.write(this.key(this.BASE_BOOK), trimmed);
+    if (!saved) toast('本机存储写入失败，练习册没能保存', 'warn');
+    return saved;
   },
   /** 相同正文只保留一条并顶到最前；显式 title 优先，其次沿用已有标题，再退回首行前 24 字。
       沿用已有标题是必须的：startPractice 自动收录时没有标题，若每次都拿首行覆盖，
@@ -123,7 +125,7 @@ const Store = {
     };
     if (i > -1) list.splice(i, 1);
     list.unshift(entry);
-    this.saveBook(list);
+    return this.saveBook(list);
   },
 
   /**
@@ -172,13 +174,21 @@ function loadCfg() {
   migrateLegacyCfg();
   const p = Store.prefs();
   const s = Store.secrets();
-  try {
-    if (s.hfToken) $('hfToken').value = s.hfToken;
-    if (s.groqKey) $('groqKey').value = s.groqKey;
-    if (s.hfToken || s.groqKey) $('rememberKeys').checked = true;
-    if (p.srcText) $('srcText').value = p.srcText;
-    Store.applyPrefs(p);
-  } catch (e) { /* 本机存储不可用不影响任何功能 */ }
+  // Each bucket starts from the form defaults, never from another account's live form.
+  for (const k of Store.PREF_KEYS) {
+    const el = $(k);
+    if (el.type === 'checkbox') el.checked = el.defaultChecked;
+    else if (el.tagName === 'SELECT') {
+      const option = Array.from(el.options).find(o => o.defaultSelected) || el.options[0];
+      el.value = k === 'fontStyle' ? 'sans' : option.value;
+    } else el.value = el.defaultValue;
+  }
+  $('hfToken').value = s.hfToken || '';
+  $('groqKey').value = s.groqKey || '';
+  $('rememberKeys').checked = !!(s.hfToken || s.groqKey);
+  $('srcText').value = p.srcText || '';
+  $('textTitle').value = '';
+  Store.applyPrefs(p);
   refreshKeyState();
 }
 
@@ -201,7 +211,7 @@ function saveCfg() {
 function refreshKeyState() {
   const hf = !!$('hfToken').value.trim(), gq = !!(S.demoMode ? false : $('groqKey').value.trim());
   const parts = [];
-  parts.push(hf ? 'OCR 可用' : 'OCR 未配置');
-  parts.push(S.demoMode ? 'AI 功能：演示模式（本地算法）' : (gq ? 'AI 功能：Groq 已连接' : 'AI 功能：未配置（将用本地兜底算法）'));
+  parts.push(hf ? 'OCR：已填写 Token，识别时验证' : 'OCR：未配置 Token');
+  parts.push(S.demoMode ? '关键词与测验：演示模式（浏览器算法）' : (gq ? 'Groq：已填写密钥，请求时验证' : 'Groq：未配置，使用浏览器算法'));
   $('keyState').textContent = '状态：' + parts.join(' · ');
 }

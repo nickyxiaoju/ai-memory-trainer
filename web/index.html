@@ -3,764 +3,336 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI 沉浸式记忆训练助手 · 阿里云天池 AI 算法大赛参赛作品</title>
-<meta name="description" content="面向学生记忆学习与老年人脑力训练的 AI 沉浸式记忆训练助手。OCR 取文 + 大模型智能挖空 + 逐空实时判定 + 阶段性闯关测验 + 练习报告。" />
-<link rel="stylesheet" href="css/app.css?v=20261129a" />
-<link rel="stylesheet" href="css/landing.css?v=20261129a" />
-<link rel="stylesheet" href="css/textbook.css?v=20261129a" />
-<!-- 霞鹜文楷（SIL OFL 1.1，免费商用）：media=print 让它先以非阻塞方式下载，
-     到手后再切回 all。CDN 取不到只影响字形，功能与可读性由系统楷体/黑体兜底。 -->
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.min.css"
-      media="print" onload="this.media='all'" />
-<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.min.css" /></noscript>
+<title>AI 沉浸式记忆训练助手</title>
+<meta name="description" content="把自己的课文、讲义或笔记变成逐段回想练习。先读原文，再凭记忆填写，按真实作答安排复习。" />
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+<script src="js/ui.js"></script>
+<link rel="stylesheet" href="css/tokens.css" />
+<link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
-
-<!-- ===================== 顶栏 ===================== -->
-<div class="topbar">
-  <div class="topbar-in">
-    <div class="logo"><span class="logo-mark">忆</span><span>AI 沉浸式记忆训练助手</span></div>
-    <span class="badge">阿里云天池 AI 算法大赛</span>
-    <span class="spacer"></span>
-    <nav class="mainnav" aria-label="主入口">
-      <button type="button" class="navtab" id="navWorkbench" data-goto="workbench">工作台</button>
+<a class="skip-link" href="#mainContent">跳到主内容</a>
+<svg class="icon-defs" width="0" height="0" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5c3.4-.9 6-.3 9 1.5 3-1.8 5.6-2.4 9-1.5V19c-3.2-.9-6-.4-9 1-3-1.4-5.8-1.9-9-1zM12 7v13"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3M12 4v16m-4 0h8"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4M6 12h12"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></symbol>
+  <symbol id="i-adjust" viewBox="0 0 24 24"><path d="M3 7h7m5 0h6M3 17h3m5 0h10"/><circle cx="12.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.8 14.1A8.4 8.4 0 0 1 9.9 4.2a8.5 8.5 0 1 0 9.9 9.9Z"/></symbol>
+</svg>
+<header class="topbar">
+  <div class="topbar-in shell">
+    <div class="logo">
+      <img src="assets/mark.svg" width="36" height="36" alt="AI 沉浸式记忆训练助手" />
+      <span class="logo-wide" aria-hidden="true">AI 沉浸式记忆训练助手</span><span class="logo-short" aria-hidden="true">AI 记忆</span>
+    </div>
+    <nav class="mainnav" aria-label="主导航">
+      <button type="button" class="navtab on" id="navWorkbench" data-goto="workbench" aria-current="page">工作台</button>
       <button type="button" class="navtab" id="navPractice" data-goto="practice">专项训练</button>
       <button type="button" class="navtab" id="navProfile" data-goto="profile">个人中心</button>
     </nav>
-    <button type="button" class="authchip local" id="authChip" title="账号状态"><span class="dot"></span>本地模式</button>
+    <div class="top-actions">
+      <button type="button" class="authchip" id="authChip" title="访客 · 记录保存在此浏览器">访客</button>
+      <button type="button" class="theme-toggle" id="themeToggle" aria-label="切换深色外观">
+        <svg class="icon moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="icon sun" aria-hidden="true"><use href="#i-sun"/></svg>
+        <span id="themeLabel" class="sr-only">切换深色外观</span>
+      </button>
+    </div>
   </div>
-</div>
+</header>
 
-<!-- ===================== 屏幕 1：工作台 ===================== -->
-<section class="screen on" id="screen-workbench" aria-label="学习工作台">
-  <div class="workbench">
-    <!-- 左栏：学习新知识 -->
-    <div class="wb-col wb-learn">
-      <h2 class="wb-title">学习新知识</h2>
-      <p class="wb-desc">选择一种方式开始，或继续之前的学习</p>
-
-      <div class="wb-sources">
-        <button type="button" class="wb-card" id="wbSrcBuilt">
-          <div class="wb-card-icon">📖</div>
-          <div class="wb-card-body">
-            <h3>内置讲义</h3>
-            <p>经典课文与示例文本</p>
-          </div>
-        </button>
-        <button type="button" class="wb-card" id="wbSrcOcr">
-          <div class="wb-card-icon">📷</div>
-          <div class="wb-card-body">
-            <h3>拍照识字</h3>
-            <p>课本、讲义拍一张照</p>
-          </div>
-        </button>
-        <button type="button" class="wb-card" id="wbSrcPaste">
-          <div class="wb-card-icon">📝</div>
-          <div class="wb-card-body">
-            <h3>粘贴文本</h3>
-            <p>直接输入或粘贴内容</p>
-          </div>
-        </button>
-        <button type="button" class="wb-card" id="wbSrcBook">
-          <div class="wb-card-icon">📚</div>
-          <div class="wb-card-body">
-            <h3>我的教材</h3>
-            <p>已保存的学习内容</p>
-          </div>
-        </button>
-      </div>
-
-      <div class="wb-docs" id="wbDocsSection">
-        <h3>我的教材</h3>
-        <div class="wb-docs-list" id="wbDocsList">
-          <p class="muted small" style="margin:12px 0">还没有教材，点击上方卡片开始添加。</p>
-        </div>
-      </div>
-
-      <div class="wb-progress" id="wbProgress" hidden>
-        <h3>当前进度</h3>
-        <div class="wb-prog-card">
-          <div class="wb-prog-title" id="wbProgTitle">—</div>
-          <div class="wb-prog-meta">
-            <span id="wbProgSeg">0 / 0 段</span>
-            <span class="wb-prog-acc" id="wbProgAcc">正确率 —</span>
-          </div>
-          <div class="bar" role="progressbar"><i id="wbProgBar"></i></div>
-          <button type="button" class="btn" id="wbContinue">继续学习</button>
-        </div>
+<main id="mainContent" tabindex="-1">
+<section class="screen on shell" id="screen-workbench" aria-label="学习工作台">
+  <div class="hero">
+    <div class="hero-copy">
+      <h1 class="hero-title" tabindex="-1">把读过的，<br>变成你的。</h1>
+      <p>用自己的课文和笔记，做一场从阅读到回想的记忆练习。</p>
+      <div class="hero-actions">
+        <button type="button" class="btn big" id="wbStart">开始学习 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="btn ghost" id="wbSrcBuilt"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg> 试用内置讲义</button>
       </div>
     </div>
+    <div class="hero-art"><img class="cycle-art" src="assets/recall-cycle.svg" alt="读懂、回想、留下：圈出关键词，留空，再核对。" /></div>
+  </div>
 
-    <!-- 右栏：复习今日 -->
-    <div class="wb-col wb-review">
-      <h2 class="wb-title">复习今日</h2>
-      <p class="wb-desc">根据遗忘曲线，今天需要复习的内容</p>
-
-      <!-- 调试时钟：单例节点，进练习屏时被搬到练习屏顶部工具条（要求「顶部保留」） -->
-      <div id="debugHostWb">
-        <div class="wb-review-debug" id="debugBar">
-          <span class="wb-clock-label" id="wbClockLabel">调试时钟 未拨快</span>
-          <button type="button" class="btn ghost sm" id="wbShiftDay">模拟过一天</button>
-          <button type="button" class="btn ghost sm" id="wbClockReset">时钟归零</button>
-        </div>
+  <div class="workbench-grid">
+    <section class="materials" aria-labelledby="materialsTitle">
+      <header class="section-head">
+        <h2 id="materialsTitle">训练教材</h2>
+        <p class="muted">生成教材可以安排复习；专项练习册单独收藏文本。</p>
+      </header>
+      <div class="source-tools">
+        <button type="button" class="source-tool" id="wbSrcPaste"><svg class="icon" aria-hidden="true"><use href="#i-type"/></svg><span class="tool-text"><strong>粘贴成教材</strong><small>保存自己的课文</small></span></button>
+        <button type="button" class="source-tool" id="wbSrcOcr"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg><span class="tool-text"><strong>拍照识字</strong><small>从图片取文</small></span></button>
+        <button type="button" class="source-tool" id="wbSrcBook"><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg><span class="tool-text"><strong>专项练习册</strong><small>选择收藏的文本</small></span></button>
       </div>
+      <section class="wb-docs" aria-labelledby="docsTitle">
+        <h3 id="docsTitle">我的教材</h3>
+        <div id="wbDocsList"><p class="muted">还没有教材。可以粘贴一篇课文，也可以试用内置讲义。</p></div>
+      </section>
+    </section>
 
-      <!-- 复习面板宿主：#reviewPanel 在工作台与练习屏右栏之间整体搬移。
-           绝不复制第二份——复制会让 wbReviewCard 等 id 重复，$() 只会命中第一个，两栏一起错乱 -->
+    <section class="today" aria-labelledby="todayTitle">
+      <header class="section-head"><h2 id="todayTitle">今日复习</h2><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></header>
       <div id="reviewHostWb">
         <div id="reviewPanel">
-          <div class="wb-review-queue" id="wbReviewQueue">
-            <div class="wb-review-empty" id="wbReviewEmpty">
-              <p>暂无待复习内容</p>
-              <p class="muted small" id="wbReviewEmptyHint">完成学习后，系统会自动安排复习计划</p>
-            </div>
-            <div class="wb-review-card" id="wbReviewCard" hidden>
-              <div class="wb-review-head">
-                <span class="wb-review-prog" id="wbReviewProg">0 / 0</span>
-                <span class="wb-review-due" id="wbReviewDue">今日待复习</span>
-              </div>
-              <div class="wb-review-bar" role="progressbar" aria-label="今日复习进度"><i id="wbReviewBar"></i></div>
-              <div class="wb-review-body" id="wbReviewBody" aria-live="polite" tabindex="-1">
-                <!-- 复习内容动态渲染 -->
-              </div>
-              <div class="wb-review-actions" id="wbReviewActions"></div>
-            </div>
+          <div id="wbReviewEmpty"><p>今天没有待复习内容</p><p class="muted" id="wbReviewEmptyHint">写对教材里的空后，第一次复习安排在次日。</p></div>
+          <div class="wb-review-card" id="wbReviewCard" hidden>
+            <div class="wb-review-head"><strong id="wbReviewDue">今日待复习</strong><span id="wbReviewProg"></span></div>
+            <div class="wb-review-bar" role="progressbar" aria-label="今日复习进度"><i id="wbReviewBar"></i></div>
+            <div id="wbReviewBody" aria-live="polite" tabindex="-1"></div>
+            <div class="row wb-review-actions" id="wbReviewActions"></div>
           </div>
-
           <div class="wb-review-stats" id="wbReviewStats" hidden>
-            <div class="wb-stat">
-              <b id="wbStatDue">0</b>
-              <span>待复习</span>
-            </div>
-            <div class="wb-stat">
-              <b id="wbStatDone">0</b>
-              <span>已完成</span>
-            </div>
-            <div class="wb-stat">
-              <b id="wbStatStreak">0</b>
-              <span>累计排期</span>
-            </div>
+            <div class="wb-stat"><b id="wbStatDue">0</b><span>待复习</span></div>
+            <div class="wb-stat"><b id="wbStatDone">0</b><span>今日已完成</span></div>
+            <div class="wb-stat"><b id="wbStatStreak">0</b><span>累计排期</span></div>
           </div>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- 底部快捷入口 -->
-  <div class="wb-footer">
-    <button type="button" class="btn ghost sm" id="wbGoLegacy">查看产品介绍</button>
-    <a class="btn ghost sm" href="/folio/index.html">主动阅读工作台</a>
-  </div>
-</section>
-
-<!-- ===================== 浮层：粘贴讲义内容（自定义模态弹窗） ===================== -->
-<div class="veil" id="pasteVeil" role="dialog" aria-modal="true" aria-labelledby="pasteModalTitle">
-  <div class="sheet" style="max-width:560px">
-    <h3 id="pasteModalTitle" style="margin:0 0 12px">粘贴讲义内容</h3>
-    <p class="muted" style="margin:0 0 14px">把要学习的课文、讲义或笔记粘贴到下面，系统会自动按 40-80 字切段生成教材。</p>
-    <label class="f" for="pasteTitleInput">教材标题（可选，留空则自动取前 10 个字）</label>
-    <input class="inp" id="pasteTitleInput" type="text" maxlength="40" placeholder="例如：第四次实验报告" style="margin-bottom:14px" />
-    <label class="f" for="pasteText">讲义正文</label>
-    <textarea class="inp" id="pasteText" spellcheck="false"
-      placeholder="在此粘贴课文、讲义或笔记内容..."
-      style="margin-bottom:10px;height:300px;min-height:120px;font-family:inherit;line-height:1.6;resize:vertical"></textarea>
-    <p class="muted small" id="pasteInfo" style="margin:0 0 16px">已输入 0 字 · 支持鼠标右键粘贴、Ctrl+V 与拖拽</p>
-    <div class="row" style="justify-content:flex-end;gap:10px">
-      <button class="btn ghost" id="pasteCancel" type="button">取消</button>
-      <button class="btn" id="pasteConfirm" type="button">生成教材</button>
-    </div>
-  </div>
-</div>
-
-<!-- ===================== 屏幕 1b：产品介绍（旧首页） ===================== -->
-<section class="screen" id="screen-legacy" aria-label="产品介绍">
-  <div class="fs fs-hero" id="fs-hero">
-    <div class="fs-in">
-      <div class="fs-badges">
-        <span class="badge on-dark">阿里云天池 AI 算法大赛参赛作品</span>
-        <span class="badge on-dark alt">教育公平</span>
-        <span class="badge on-dark alt">老年脑力健康</span>
-      </div>
-      <h1><span>把任何一段文字，</span><span>变成会挖空的默写训练</span></h1>
-      <p class="fs-claim">拍照取文、AI 挑关键词挖空、逐空实时判定、中途闯关出题，一条流水线跑完；学生用它背课本，长辈用它练脑力。</p>
-      <div class="fs-cta">
-        <button class="btn big" id="goSetupLegacy">开始学习</button>
-        <button class="btn ghost" id="goSetupDemoLegacy">演示模式体验（无需 API Key）</button>
-      </div>
-      <p class="fs-privacy">未登录时全程在这台浏览器内完成，不产生任何服务器数据；登录后只有练习统计与关键词明细会同步到<b>你自己的</b> Supabase 账号。文本与密钥只发往官方推理接口（Hugging Face / Groq），本站没有服务端密钥。</p>
-    </div>
-  </div>
-
-  <div class="fs" id="fs-ocr">
-    <div class="fs-in">
-      <p class="fs-kicker">输入</p>
-      <h2>拍照即可练（OCR）</h2>
-      <p class="fs-claim">课本、讲义、手写卡片拍一张照，就能变成练习内容。</p>
-      <p class="fs-desc">图片交给 Hugging Face 视觉模型识别成文字并自动填入内容框，识别结果可再手工校正；也可以直接粘贴长文本。没有 Token 时，示例文本与演示模式照样能跑完整流程，输入不再是门槛。</p>
-    </div>
-  </div>
-
-  <div class="fs alt" id="fs-blanks">
-    <div class="fs-in">
-      <p class="fs-kicker">提取</p>
-      <h2>AI 智能挖空</h2>
-      <p class="fs-claim">大模型替每一段挑出人名、地名、关键数据，把它们换成空格。</p>
-      <p class="fs-desc">背诵从「照着抄一遍」变成「凭记忆把关键词提取出来」，这正是记忆科学里最有效的那一步。没有配置 Groq Key 时自动改用本地关键词算法，练习照常进行，只是挑词没有大模型那么懂语义。</p>
-    </div>
-  </div>
-
-  <div class="fs" id="fs-compare">
-    <div class="fs-in">
-      <p class="fs-kicker">反馈</p>
-      <h2>逐空实时判定</h2>
-      <p class="fs-claim">原文照常显示，只在关键词处填词：写对转绿，写错转红，红色可以接着改。</p>
-      <p class="fs-desc">每个空独立判定，进度实时可见；本段关键词全部写对才进入下一段。Tab 按行文顺序在空之间移动，Enter 直接定位到第一个还没写对的位置，键盘就能走完整个默写流程。</p>
-    </div>
-  </div>
-
-  <div class="fs alt" id="fs-quiz">
-    <div class="fs-in">
-      <p class="fs-kicker">校验</p>
-      <h2>阶段性闯关测验</h2>
-      <p class="fs-claim">练到一半自动停下来，出一道只用已练内容出的题。</p>
-      <p class="fs-desc">答对才解锁后续段落，形成「提取 — 校验 — 继续」的闭环，避免「一路抄到底却什么都没记住」。题目优先由 AI 现场生成，接口不可用时退回本地出题；不想被拦下，也可以在练习设置里关掉这一项。</p>
-    </div>
-  </div>
-
-  <div class="fs" id="fs-access">
-    <div class="fs-in">
-      <p class="fs-kicker">可用</p>
-      <h2>适老化与无障碍</h2>
-      <p class="fs-claim">字更大、可读、可听，键盘能完成全部操作。</p>
-      <p class="fs-desc">大字模式、慢速朗读、高对比的红绿反馈、屏幕阅读器标签与实时播报都在流程之内；分屏导航的圆点是可聚焦的按钮，当前屏用拉长的胶囊形状区分，而不是只靠颜色，色觉障碍的用户也看得出位置。</p>
-    </div>
-  </div>
-
-  <div class="fs alt" id="fs-report">
-    <div class="fs-in">
-      <p class="fs-kicker">复盘</p>
-      <h2>练习报告</h2>
-      <p class="fs-claim">结束时给出用时、正确率、提示次数与闯关结果。</p>
-      <p class="fs-desc">报告按本次实际练过的内容统计，学生便于复盘，家属也能看长辈今天练了多少、卡在哪里。登录之后，历次记录会出现在个人中心，可以回看逐空明细、改标题或删除。</p>
-    </div>
-  </div>
-
-  <div class="fs fs-end" id="fs-end">
-    <div class="fs-in">
-      <p class="fs-kicker">补充</p>
-      <h2>技术路线与为什么值得做</h2>
-      <details class="minor">
-        <summary>展开看流水线与项目动机</summary>
-        <div class="minor-body">
-          <div>
-            <div class="flow">
-              <span class="k">图片 / 长文本</span><span class="arrow">→</span>
-              <span class="k">Hugging Face Inference（OCR）</span><span class="arrow">→</span>
-              <span class="k">分段引擎</span><span class="arrow">→</span>
-              <span class="k">Groq（关键词挖空）</span><span class="arrow">→</span>
-              <span class="k">逐空比对默写</span><span class="arrow">→</span>
-              <span class="k">Groq（50% 闯关出题）</span><span class="arrow">→</span>
-              <span class="k">学习报告</span>
-            </div>
-            <p class="minor-p">
-              <b>为什么值得做：</b>背诵类练习工具普遍停留在「复制—粘贴—对答案」，没有真正的记忆提取；
-              而市面上的老年认知训练 App 多为付费游戏化题目，缺少「用自家课本、自家内容来练」的能力。
-              本项目用两个免费推理接口拼出一条通用流水线：<b>任何一段文字（或一张照片）都能立刻变成一套有 AI 挖空、有闯关校验的默写训练</b>，
-              城乡学生与老年用户都可零成本使用。
-            </p>
-            <p class="minor-p">
-              <b>数据与隐私：</b>密码只经过 Supabase Auth，不进数据表、不进本机存储、不出现在日志里；
-              前端只使用 anon 公钥，能读到哪些行完全由数据库的行级安全策略决定，账号之间互不可见。
-            </p>
-          </div>
-        </div>
+      <details class="demo-clock"><summary>演示时钟</summary>
+        <div id="debugHostWb"><div id="debugBar">
+          <span id="wbClockLabel">未拨快</span>
+          <div class="row"><button type="button" class="btn ghost sm" id="wbShiftDay">模拟过一天</button><button type="button" class="btn ghost sm" id="wbClockReset">时钟归零</button></div>
+        </div></div>
       </details>
-      <footer class="foot">
-        AI 沉浸式记忆训练助手 · 阿里云天池 AI 算法大赛参赛作品 · 纯前端实现（HTML + CSS + 原生 JavaScript，无自建服务端）<br />
-        推理接口：Hugging Face Inference API（文字识别） / Groq API（智能挖空与出题）· 账号与数据：你自己的 Supabase 项目<br />
-        键盘操作：Enter 进入下一段，Esc 退出练习 · 接口说明与隐私口径见「准备练习内容」页<br />
-        正文字体：霞鹜文楷（SIL OFL 1.1，免费商用）· 未取得时自动退回系统楷体
-      </footer>
-    </div>
+    </section>
   </div>
-
-  <div class="row" style="justify-content:center;padding:40px 0">
-    <button class="btn ghost" id="backToWorkbench">返回工作台</button>
-  </div>
+  <footer class="workbench-foot"><strong>AI 沉浸式记忆训练助手</strong><p>访客也能完成阅读、回想和复习。记录留在此浏览器；图片识字与在线模型按需连接。</p><small>阿里云天池 AI 算法大赛参赛作品</small></footer>
 </section>
 
-<div class="wrap">
-
-<!-- ===================== 屏幕 2：配置与输入 ===================== -->
-<section class="screen" id="screen-setup" aria-label="准备练习内容">
-  <h2 style="margin-top:22px">准备你的练习内容</h2>
-  <p class="sub">贴入或拍入文本，然后选择练习方式。</p>
-  <p class="muted" style="margin:-4px 0 2px">想接入自己的模型（Hugging Face / Groq 密钥与演示模式）？<a href="#" id="goModelCfg">去「个人中心」配置 →</a></p>
-
-  <div class="card card-folder">
-    <div class="folder-tabs" role="tablist" aria-label="练习内容的来源">
-      <button type="button" class="ftab" id="tabBook" role="tab" aria-controls="panel-book" aria-selected="true" tabindex="0">练习册</button>
-      <button type="button" class="ftab" id="tabOcr" role="tab" aria-controls="panel-ocr" aria-selected="false" tabindex="-1">拍照识字</button>
-      <button type="button" class="ftab" id="tabText" role="tab" aria-controls="panel-text" aria-selected="false" tabindex="-1">粘贴文本</button>
-    </div>
-
-    <!-- 面板用 hidden 属性切换，不用 display:none 类：焦点与读屏行为都跟着原生语义走 -->
-    <div class="fpanel" id="panel-ocr" role="tabpanel" aria-labelledby="tabOcr" hidden>
-      <div class="grid2">
-        <div>
-          <label class="f" for="ocrEngine">OCR 引擎</label>
-          <select class="inp" id="ocrEngine">
-            <option value="vlm" selected>多模态大模型（推荐，中文/整页效果好）</option>
-            <option value="doc">文档解析模型（TrOCR / DocTR 等）</option>
-          </select>
+<section class="screen shell page" id="screen-setup" aria-labelledby="setupTitle" hidden inert>
+  <header class="page-head"><h1 id="setupTitle" tabindex="-1">准备练习内容</h1><p>选一篇已有文本，或带来自己的材料。</p></header>
+  <div class="setup-layout">
+    <div class="card source-card">
+      <div class="folder-tabs" role="tablist" aria-label="文本来源">
+        <button type="button" class="ftab" id="tabBook" role="tab" aria-controls="panel-book" aria-selected="true" tabindex="0">练习册</button>
+        <button type="button" class="ftab" id="tabOcr" role="tab" aria-controls="panel-ocr" aria-selected="false" tabindex="-1">拍照识字</button>
+        <button type="button" class="ftab" id="tabText" role="tab" aria-controls="panel-text" aria-selected="false" tabindex="-1">粘贴文本</button>
+      </div>
+      <div class="fpanel form-stack" id="panel-book" role="tabpanel" aria-labelledby="tabBook">
+        <div><h2>从练习册选择</h2><p class="muted">点选一篇，再点可取消。自己的收藏不随历史上传。</p></div>
+        <div class="row"><input class="inp" id="bookSearch" type="search" aria-label="搜索练习册" placeholder="搜索标题或正文" /><span class="muted small" id="bookCount"></span></div>
+        <div class="book-scroll"><div id="bookList" role="region" aria-label="练习册列表"></div></div>
+      </div>
+      <div class="fpanel form-stack" id="panel-ocr" role="tabpanel" aria-labelledby="tabOcr" hidden>
+        <div><h2>从图片取文</h2><p class="muted">在线识字需要 Hugging Face Token。仅预览不会发送图片，识别得到的文本可先校正。</p></div>
+        <div class="grid2">
+          <label class="field" for="ocrEngine">识别引擎<select class="inp" id="ocrEngine"><option value="vlm" selected>多模态模型</option><option value="doc">文档解析模型</option></select></label>
+          <label class="field" for="ocrModel">模型 ID<input class="inp" id="ocrModel" value="Qwen/Qwen2.5-VL-7B-Instruct" spellcheck="false" /></label>
         </div>
-        <div>
-          <label class="f" for="ocrModel">模型 ID</label>
-          <input class="inp" id="ocrModel" value="Qwen/Qwen2.5-VL-7B-Instruct" spellcheck="false" />
+        <div class="row">
+          <input type="file" id="imgFile" accept="image/*" hidden />
+          <button type="button" class="btn ghost" id="btnUploadPick">选图并识别</button>
+          <button type="button" class="btn ghost" id="btnOcrFileInput">仅预览图片</button>
         </div>
+        <p class="muted" id="ocrState" role="status">未选择图片</p><img id="thumb" alt="所选图片预览" />
       </div>
-      <div class="row" style="margin-top:12px">
-        <input type="file" id="imgFile" accept="image/*" class="sr-only" />
-        <button class="btn blue" id="btnUploadPick">选择图片并识别文字</button>
-        <button class="btn ghost sm" id="btnOcrFileInput">仅选择文件（不识别）</button>
-        <span class="muted" id="ocrState">未选择图片</span>
-      </div>
-      <img id="thumb" alt="上传的图片预览" />
-    </div>
-
-    <div class="fpanel" id="panel-text" role="tabpanel" aria-labelledby="tabText" hidden>
-      <label class="f" for="textTitle">标题（加入练习册时用它命名，留空则取正文首行）</label>
-      <input class="inp" id="textTitle" type="text" maxlength="24" placeholder="例如：岳阳楼记（名篇背诵）" style="margin-bottom:10px" />
-      <textarea class="inp" id="srcText" placeholder="把要背诵的课文、单词短文、康复训练语句粘贴到这里……&#10;&#10;示例：&#10;庆历四年春，滕子京谪守巴陵郡。越明年，政通人和，百废具兴，乃重修岳阳楼。"></textarea>
-      <div class="row" style="margin-top:10px">
-        <button class="btn sm" id="btnAddBook">加入练习册</button>
-        <button class="chip" data-sample="clear">清空</button>
+      <div class="fpanel form-stack" id="panel-text" role="tabpanel" aria-labelledby="tabText" hidden>
+        <div><h2>使用自己的文本</h2><p class="muted">可以直接开始练习，也可以给它起个名字，加入专项练习册。</p></div>
+        <label class="field" for="textTitle">标题（选填）<input class="inp" id="textTitle" maxlength="24" placeholder="例如：实验课笔记" /></label>
+        <label class="field" for="srcText">正文<textarea class="inp" id="srcText" rows="7" placeholder="输入或粘贴正文，也可以在这里校正识别结果。"></textarea></label>
+        <div class="row"><button type="button" class="btn ghost" id="btnAddBook">加入练习册</button><button type="button" class="chip" data-sample="clear">清空正文</button></div>
       </div>
     </div>
-
-    <!-- 练习册面板：内置示例 + 本机练过的原文，只存在这台浏览器，不上传 -->
-    <div class="fpanel" id="panel-book" role="tabpanel" aria-labelledby="tabBook">
-      <p class="muted">内置示例与你在这台浏览器里练过的内容都收在这里。点选一条即可直接开始练习，再点一次取消；在「粘贴文本」里新输入或识别出的内容会替代这里的选中项。练习册只存在本机，不会上传到任何服务器。</p>
-      <div class="row" style="margin-top:10px">
-        <input class="inp" id="bookSearch" type="search" placeholder="搜索标题或正文…" style="max-width:420px" aria-label="搜索练习册" />
-        <span class="muted small" id="bookCount"></span>
+    <aside class="setup-aside form-stack">
+      <div class="card source-preview form-stack">
+        <h2>本次学习</h2><strong id="sourceCaption">还未选择文本</strong>
+        <p id="sourcePreview" class="preview-text">选中内容后，可以在这里预览。</p>
+        <p id="splitInfo" class="muted small"></p>
+        <button type="button" class="btn big" id="btnStart">开始学习 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
       </div>
-      <div class="book-scroll">
-        <div id="bookList" tabindex="0" role="region" aria-label="练习册列表"></div>
-        <div class="book-fade" id="bookFade" aria-hidden="true">▾ 下滑查看更多</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="card card-note">
-    <div class="sticky-note" id="practiceNote">
-      <!-- 不用 <details>：这里要精确控制 aria-expanded 与展开动画，
-           折叠状态还得让内部控件同步退出 Tab 顺序，details 做不到这么细。 -->
-      <button type="button" class="note-head" id="noteToggle" aria-expanded="false" aria-controls="noteBody">
-        <span class="note-title">练习设置</span>
-        <span class="note-hint">展开可改每段长度、模型与各项开关</span>
-        <span class="note-caret" aria-hidden="true"></span>
-      </button>
-      <div class="note-body" id="noteBody">
-        <div class="note-inner">
-          <div class="grid2">
-            <div>
-              <label class="f" for="chunk">每段长度（按句自动累积）</label>
-              <select class="inp" id="chunk">
-                <option value="short">短句（约 20–40 字，适合长辈/初学）</option>
-                <option value="mid" selected>中等（约 40–80 字，推荐）</option>
-                <option value="long">长段（约 80–140 字，适合冲刺背诵）</option>
-              </select>
-            </div>
-            <div>
-              <label class="f" for="groqModel">Groq 模型</label>
-              <select class="inp" id="groqModel">
-                <option value="llama-3.3-70b-versatile" selected>llama-3.3-70b-versatile</option>
-                <option value="llama-3.1-8b-instant">llama-3.1-8b-instant（更快）</option>
-                <option value="gemma2-9b-it">gemma2-9b-it</option>
-              </select>
-            </div>
-          </div>
-          <div class="row" style="margin-top:14px">
-            <label class="check"><input type="checkbox" id="optCloze" checked /> 开启 AI 智能挖空（核心词替换为 ______）</label>
-            <label class="check"><input type="checkbox" id="optQuiz" checked /> 开启 50% 闯关测验</label>
-            <label class="check"><input type="checkbox" id="optBig" /> 大字模式</label>
-            <label class="check"><input type="checkbox" id="optSpeak" /> 自动朗读每段</label>
-          </div>
-          <div class="note-font">
-            <label class="f" for="fontStyle">字体风格</label>
-            <select class="inp" id="fontStyle">
-              <option value="hand" selected>手写体（霞鹜文楷）</option>
-              <option value="sans">清晰黑体</option>
-            </select>
-            <p class="muted" id="fontState" style="margin:8px 0 0">手写体的字形要联网取一次，取不到会自动退回系统楷体，只影响字形，不影响任何功能。</p>
-          </div>
+      <div class="card settings-card">
+        <button type="button" class="note-head" id="noteToggle" aria-expanded="false" aria-controls="noteBody"><svg class="icon" aria-hidden="true"><use href="#i-adjust"/></svg>练习设置<span class="note-caret" aria-hidden="true"></span></button>
+        <div class="form-stack note-body" id="noteBody" hidden inert>
+          <label class="field" for="chunk">每段目标长度<select class="inp" id="chunk"><option value="short">短句（18–40 字）</option><option value="mid" selected>中段（40–80 字）</option><option value="long">长段（80–140 字）</option></select></label>
+          <label class="check"><input type="checkbox" id="optCloze" checked /> 关键词挖空（关闭则整段默写）</label>
+          <label class="check"><input type="checkbox" id="optQuiz" checked /> 专项练习半程测验</label>
+          <label class="check"><input type="checkbox" id="optBig" /> 大字模式</label>
+          <label class="check"><input type="checkbox" id="optSpeak" /> 进入新段时朗读</label>
+          <label class="field" for="fontStyle">训练正文字体<select class="inp" id="fontStyle"><option value="sans" selected>清晰黑体</option><option value="hand">手写体（霞鹜文楷）</option></select></label>
+          <p class="muted small" id="fontState">选择手写体时才联网获取字形。</p>
+          <label class="field" for="groqModel">Groq 模型<select class="inp" id="groqModel"><option value="llama-3.3-70b-versatile" selected>llama-3.3-70b-versatile</option><option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option><option value="gemma2-9b-it">gemma2-9b-it</option></select></label>
         </div>
       </div>
-    </div>
-    <hr class="hr" />
-    <div class="row">
-      <button class="btn big" id="btnStart">开始练习</button>
-      <button class="btn ghost" id="backHome">返回首页</button>
-      <span class="muted" id="splitInfo"></span>
-    </div>
-  </div>
-
-  <div class="page-no" aria-hidden="true">第 2 页 · 共 4 页</div>
-</section>
-
-<!-- ===================== 屏幕：登录 / 注册 ===================== -->
-<section class="screen" id="screen-auth" aria-label="账号登录与注册">
-  <div class="auth-head">
-    <h2>账号与练习记录</h2>
-    <p class="muted">
-      登录之后，每次完成的练习会自动保存到<b>你自己的</b>云端账号里，换浏览器或设备也能接着看；
-      不登录同样可以完整练习，只是记录只留在当前这台设备上。
-      密码由 Supabase 官方认证服务加密保管，本项目不会把密码写进任何数据表，也不会写进浏览器本地存储。
-    </p>
-  </div>
-
-  <div class="card">
-    <div class="row" role="group" aria-label="登录方式" id="authTabs">
-      <button type="button" class="chip on" id="tabEmail" aria-pressed="true">邮箱与密码</button>
-      <button type="button" class="chip" id="tabPhone" aria-pressed="true" hidden>手机验证码</button>
-    </div>
-
-    <div id="paneEmail">
-      <hr class="hr" />
-      <div class="grid2">
-        <div>
-          <label class="f" for="authEmail">邮箱</label>
-          <input class="inp" id="authEmail" type="email" inputmode="email" autocomplete="email"
-                 spellcheck="false" placeholder="name@example.com" />
-        </div>
-        <div id="nickRow" hidden>
-          <label class="f" for="authNickname">昵称（选填，注册后可在个人中心修改）</label>
-          <input class="inp" id="authNickname" type="text" maxlength="24" autocomplete="nickname" placeholder="例如：爱背课文的小王" />
-        </div>
-      </div>
-      <div style="height:14px"></div>
-      <label class="f" for="authPwd">密码<input class="inp" id="authPwd" type="password" autocomplete="current-password" /></label>
-      <label class="f" id="pwd2Row" for="authPwd2" hidden>确认密码<input class="inp" id="authPwd2" type="password" autocomplete="new-password" /></label>
-      <p class="muted small">注册请至少 8 位；演示账号建议用你自己能收到的邮箱。</p>
-      <div class="row" style="margin-top:14px">
-        <button class="btn" id="btnSignin">登录</button>
-        <button class="btn ghost" id="btnSignup">注册新账号</button>
-        <button class="btn sm ghost" id="btnForgot">忘记密码</button>
-      </div>
-    </div>
-
-    <div id="panePhone" hidden>
-      <hr class="hr" />
-      <label class="f" for="authPhone">手机号（含国家码，例如 +8613800000000）</label>
-      <input class="inp" id="authPhone" type="tel" autocomplete="tel" placeholder="+8613800000000" />
-      <div style="height:14px"></div>
-      <label class="f" for="authOtp">短信验证码<input class="inp" id="authOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" /></label>
-      <div class="row" style="margin-top:14px">
-        <button class="btn" id="btnSendOtp">发送验证码</button>
-        <button class="btn ghost" id="btnVerifyOtp">验证并登录</button>
-      </div>
-    </div>
-
-    <p class="tip warn" id="phoneNote" role="note" hidden></p>
-    <p class="tip warn" id="authErr" role="alert" hidden></p>
-    <p class="muted small" id="authMode"></p>
-  </div>
-
-  <div class="card" id="recoverCard" hidden>
-    <h3>设置新密码</h3>
-    <p class="muted">你通过邮件里的链接回到了这里，身份已经验证通过。请填写新密码；也可以直接关闭本卡片，维持原密码不变。</p>
-    <label class="f" for="newPwd">新密码<input class="inp" id="newPwd" type="password" autocomplete="new-password" /></label>
-    <label class="f" for="newPwd2">确认新密码<input class="inp" id="newPwd2" type="password" autocomplete="new-password" /></label>
-    <div class="row" style="margin-top:14px">
-      <button class="btn" id="btnSavePwd">保存新密码</button>
-      <button class="btn ghost" id="btnSkipRecover">暂不修改</button>
-    </div>
-  </div>
-
-  <div class="row">
-    <button class="btn ghost" id="authBack">返回首页</button>
-    <span class="muted small">不想注册也可以：首页的「演示模式体验」用本地算法完成全流程，不产生任何云端数据。</span>
-  </div>
-</section>
-
-<!-- ===================== 屏幕：个人中心 ===================== -->
-<section class="screen" id="screen-profile" aria-label="个人中心">
-
-  <div class="card" id="pGuest">
-    <h3>还没有登录</h3>
-    <p class="muted">未登录时，下面的累计次数、累计字数、平均正确率、连续打卡与练习历史同样可以看，只是这些数据只存在这台浏览器里；
-      登录后同样的记录会同步到你自己的账号，换设备也还在。
-      当前后端状态：<span id="pGuestMode">检测中</span></p>
-    <div class="row">
-      <button class="btn" id="pGoAuth">去登录 / 注册</button>
-      <button class="btn ghost" id="pGoLearn">先去练习</button>
-    </div>
-  </div>
-
-  <div id="pBody">
-    <div class="card p-head" id="pAcctCard" hidden>
-      <div class="p-id">
-        <div class="p-avatar" id="pAvatarBox" aria-hidden="true"></div>
-        <div class="p-idtext">
-          <div class="p-mail" id="pEmail"></div>
-          <div class="p-join">注册于 <span id="pJoined">未知</span> · 账号数据仅本人可见</div>
-        </div>
-      </div>
-      <hr class="hr" />
-      <div class="grid2">
-        <div>
-          <label class="f" for="pNick">昵称</label>
-          <input class="inp" id="pNick" type="text" maxlength="24" />
-        </div>
-        <div>
-          <label class="f" for="pAvatar">头像（预设图库，不上传任何文件）</label>
-          <select class="inp" id="pAvatar"></select>
-        </div>
-      </div>
-      <div class="row" style="margin-top:14px">
-        <button class="btn sm" id="btnSaveProfile">保存资料</button>
-        <span class="muted small" id="profileState"></span>
-      </div>
-    </div>
-
-    <div class="stat-grid">
-      <div class="stat"><b id="pStreak">0</b><span>连续打卡天数</span></div>
-      <div class="stat"><b id="pCount">0</b><span>累计练习次数</span></div>
-      <div class="stat"><b id="pChars">0</b><span>累计练习字数</span></div>
-      <div class="stat"><b id="pAcc">--</b><span>平均关键词正确率</span></div>
-    </div>
-    <p class="muted small" id="statNote"></p>
-
-    <div class="card">
-      <h3>练习历史</h3>
-      <div class="row">
-        <button class="btn sm ghost" id="btnSyncLocal">把本机未同步的记录传到云端</button>
-        <span class="muted small" id="syncInfo"></span>
-      </div>
-      <hr class="hr" />
-      <div id="historyList" class="hlist"></div>
-    </div>
-
-    <div class="card" id="sessionDetail" hidden>
-      <h3>单次记录详情</h3>
-      <div class="row">
-        <input class="inp" id="detailTitle" type="text" maxlength="60" style="max-width:420px" aria-label="记录名称" />
-        <button class="btn sm ghost" id="btnRename">改名</button>
-      </div>
-      <div id="detailMeta" class="muted small"></div>
-      <div class="tblwrap"><table class="tbl" id="detailBlanks"></table></div>
-      <div class="row" style="margin-top:14px">
-        <button class="btn sm ghost" id="detailClose">收起</button>
-        <button class="btn sm warn" id="btnDeleteSession">删除这条记录</button>
-        <span class="muted small" id="detailState"></span>
-      </div>
-    </div>
-
-    <div class="card">
-      <h3>模型接口配置</h3>
-      <div class="grid2">
-        <div>
-          <label class="f" for="hfToken">Hugging Face Token（用于 OCR 图片识字）</label>
-          <input class="inp" id="hfToken" type="password" autocomplete="off" placeholder="hf_xxxxxxxxxxxxxxxxxxxx" />
-        </div>
-        <div>
-          <label class="f" for="groqKey">Groq API Key（用于智能挖空 / 出题）</label>
-          <input class="inp" id="groqKey" type="password" autocomplete="off" placeholder="gsk_xxxxxxxxxxxxxxxxxxxx" />
-        </div>
-      </div>
-      <div class="row" style="margin-top:12px">
-        <label class="check"><input type="checkbox" id="rememberKeys" /> 记住密钥（仅保存在本机浏览器 localStorage）</label>
-        <label class="check"><input type="checkbox" id="demoMode" /> 演示模式：不调用外部 API，改用本地算法挖空/出题</label>
-      </div>
-      <p class="muted" style="margin:10px 0 0">
-        安全说明：本站没有自建服务器，这两个密钥只在你浏览器里直接发往官方接口，不会经过我们，也不会写进代码仓库或任何数据表。
-        公共电脑或演示机上请勿勾选「记住密钥」，练习结束点「清除密钥」（它同时清空输入框和本机存储）。账号密码由 Supabase 认证服务保管，与这里两个密钥无关。
-      </p>
-      <div class="row" style="margin-top:12px">
-        <button class="btn sm ghost" id="btnClearKeys">清除密钥</button>
-        <span class="muted" id="keyState">状态：未配置</span>
-      </div>
-    </div>
-
-    <div class="card">
-      <h3>账号与本机数据</h3>
-      <ul class="ok-list" id="pExplain"></ul>
-      <div class="row" style="margin-top:12px">
-        <button class="btn ghost" id="btnLogout">退出登录</button>
-        <button class="btn sm warn" id="btnClearLocal">清除本机密钥与记录</button>
-      </div>
-      <p class="muted small">清除本机数据不会删除云端记录；如需彻底删除云端数据，请登录对应账号后逐条删除，或注销该 Supabase 账号。</p>
-    </div>
-  </div>
-</section>
-
-<!-- ===================== 屏幕 3：练习界面 ===================== -->
-<section class="screen p3" id="screen-practice" aria-label="默写练习">
-  <!-- 窄屏才有这条工具条：宽屏三栏都在，按钮由 CSS 隐藏 -->
-  <div class="p3-topbar">
-    <button type="button" class="btn ghost sm" id="pTocToggle" aria-expanded="false" aria-controls="pTocCol">目录</button>
-    <span class="p3-top-tip" id="p3TopTip">共 0 段</span>
-    <span class="spacer"></span>
-    <button type="button" class="btn ghost sm" id="pReviewToggle" aria-expanded="false" aria-controls="pReviewCol">复习 <b id="pReviewCount">0</b></button>
-  </div>
-  <div id="debugHostPractice"></div>
-
-  <div class="p3-grid">
-    <aside class="p3-col p3-toc" id="pTocCol" aria-label="教材目录">
-      <h3 class="p3-col-title">教材目录</h3>
-      <p class="p3-col-sub" id="pTocSub">共 0 段</p>
-      <ol class="p3-toc-list" id="pToc"></ol>
-    </aside>
-
-    <div class="p3-col p3-main">
-      <div class="card">
-    <div class="meta">
-      <span class="badge blue" id="progLabel">第 1 / 1 段</span>
-      <span class="spacer"></span>
-      <button class="btn sm ghost" id="btnSpeak">朗读本段</button>
-      <button class="btn sm ghost" id="btnReveal">提示（剩 <b id="hintLeft">3</b> 次）</button>
-      <button class="btn sm warn" id="btnQuit">退出练习</button>
-    </div>
-    <div class="bar" role="progressbar" aria-label="练习进度"><i id="progBar"></i></div>
-
-    <hr class="hr" />
-
-    <div id="clozeHintWrap">
-      <div class="row" style="justify-content:space-between;align-items:flex-end">
-        <div class="sub" style="margin:0"><b>请默写下面这段</b>（灰框凭记忆填写，其余文字照常显示）</div>
-        <div class="muted" id="aiState">准备中…</div>
-      </div>
-      <div class="t-page" id="passage"></div>
-      <div class="kwtags" id="kwTags"></div>
-      <div class="tip info" id="blankTip" role="status" aria-live="polite">第一段正在准备，稍等一两秒。</div>
-      <div class="muted">键盘：<span class="kbd">Enter</span> 提交并跳到下一个空 · <span class="kbd">Shift</span>+<span class="kbd">Enter</span> 回到上一个 · <span class="kbd">Tab</span> 按文序走</div>
-    </div>
-
-    <hr class="hr" />
-
-    <div class="row" style="margin-top:14px;justify-content:space-between">
-      <div class="legend">
-        <span><i style="background:var(--green-050);border:1px solid var(--green-500)"></i>已写对</span>
-        <span><i style="background:var(--red-050);border:1px solid var(--red-500)"></i>还需修改</span>
-        <span><i style="background:#f7f9f7;border:1px solid #c9c2ae"></i>待填写</span>
-        <span><i style="background:#fdf6e6;border:1px solid #f0dfbd"></i>提示给的字</span>
-      </div>
-      <div class="row">
-        <button class="btn" id="btnNext" aria-disabled="true">下一段 →</button>
-      </div>
-    </div>
-    <p class="muted" style="margin-top:14px">统计：本段已写对 <b id="stTyped">0</b> 个空 · 累计写错 <b id="stErr">0</b> 次 · 用时 <b id="stTime">00:00</b></p>
-      </div>
-    </div>
-
-    <aside class="p3-col p3-review" id="pReviewCol" aria-label="复习今日">
-      <h3 class="p3-col-title">复习今日</h3>
-      <div id="reviewHostPractice"></div>
+      <div class="row"><button type="button" class="btn ghost sm" id="goModelCfg">管理模型连接</button><button type="button" class="btn ghost sm" id="backHome">返回工作台</button></div>
     </aside>
   </div>
-
-  <!-- 窄屏抽屉的遮罩：点任意处关掉， Escape 也关 -->
-  <div class="p3-scrim" id="p3Scrim" hidden></div>
-
-  <div class="page-no" aria-hidden="true">第 3 页 · 共 4 页</div>
 </section>
 
-<!-- ===================== 屏幕 4：学习报告 ===================== -->
-<section class="screen" id="screen-report" aria-label="练习报告">
-  <div class="card" style="margin-top:22px">
-    <h2>练习完成！</h2>
-    <p class="sub" id="reportLead">这是本次的学习报告，可以截图保存或与老师、家人分享。</p>
-    <div class="stat-grid">
-      <div class="stat"><b id="rSeg">0</b><span>完成段落</span></div>
-      <div class="stat"><b id="rAcc">0%</b><span>关键词首次正确率</span></div>
-      <div class="stat"><b id="rTime">00:00</b><span>总用时</span></div>
-      <div class="stat"><b id="rHint">0</b><span>提示次数</span></div>
-      <div class="stat"><b id="rQuiz">—</b><span>闯关测验</span></div>
+<section class="screen shell page" id="screen-practice" aria-labelledby="practiceTitle" hidden inert>
+  <div class="practice-tools">
+    <button type="button" class="btn ghost sm" id="pTocToggle" aria-expanded="false" aria-haspopup="dialog" aria-controls="pTocCol"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>目录</button>
+    <button type="button" class="btn ghost sm" id="pReviewToggle" aria-expanded="false" aria-haspopup="dialog" aria-controls="pReviewCol"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>复习 <b id="pReviewCount">0</b></button>
+    <button type="button" class="btn ghost sm" id="btnQuit">退出练习</button>
+  </div>
+  <article class="reading-main">
+    <div class="practice-meta"><span id="practicePhase">先读原文</span><span id="progLabel"></span></div>
+    <div class="bar" role="progressbar" aria-label="已完成段落"><i id="progBar"></i></div>
+    <h1 id="practiceTitle" tabindex="-1">阅读原文</h1>
+    <div class="t-page" id="passage"></div>
+    <div class="study-actions">
+      <button type="button" class="btn big" id="btnRecall">开始回想 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <button type="button" class="btn ghost" id="btnRead" hidden>回看原文</button>
+      <button type="button" class="btn ghost sm" id="btnSpeak">朗读本段</button>
     </div>
-    <p class="muted small" id="rAccNote"></p>
-    <h3 style="font-size:16px">本次 AI 提取的核心关键词</h3>
-    <div class="kwtags" id="rKws"></div>
-    <hr class="hr" />
-    <h3 style="font-size:16px">下一步建议</h3>
+    <div id="recallControls" hidden>
+      <div class="practice-meta"><span id="kwTags"></span><span class="muted small" id="aiState"></span></div>
+      <div class="tip info" id="blankTip" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div class="study-actions"><button type="button" class="btn big" id="btnNext" aria-disabled="true">继续</button><button type="button" class="btn ghost" id="btnReveal">提示（剩 <b id="hintLeft">3</b> 次）</button></div>
+      <p class="muted small"><kbd>Enter</kbd> 核对此空 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 返回上一空</p>
+    </div>
+    <div class="practice-stats"><span>本段已写对 <b id="stTyped">0</b> 空</span><span>累计误答 <b id="stErr">0</b> 次</span><span>用时 <b id="stTime">00:00</b></span></div>
+  </article>
+  <dialog class="drawer" id="pTocCol" aria-labelledby="tocTitle">
+    <div class="section-head"><h2 id="tocTitle">段落目录</h2><button type="button" class="btn ghost sm" id="pTocClose" autofocus>关闭</button></div>
+    <p class="muted" id="pTocSub"></p><ol class="p3-toc-list" id="pToc"></ol>
+  </dialog>
+  <dialog class="drawer" id="pReviewCol" aria-labelledby="reviewTitle">
+    <div class="section-head"><h2 id="reviewTitle">今日复习</h2><button type="button" class="btn ghost sm" id="pReviewClose" autofocus>关闭</button></div>
+    <div id="reviewHostPractice"></div><details class="demo-clock"><summary>演示时钟</summary><div id="debugHostPractice"></div></details>
+  </dialog>
+</section>
+
+<section class="screen shell page" id="screen-report" aria-labelledby="reportTitle" hidden inert>
+  <div class="report-mast">
+    <div class="page-head"><h1 id="reportTitle" tabindex="-1">本次学习报告</h1><strong id="reportSource"></strong><p id="reportLead"></p></div>
+    <div class="score-pair"><div><b id="rFirst"></b><span>首次写对 / 总空数</span></div><div><b id="rTime"></b><span>练习用时</span></div></div>
+  </div>
+  <div class="stat-grid">
+    <div class="stat"><b id="rSeg"></b><span>完成段落</span></div><div class="stat"><b id="rAcc"></b><span>首次正确率</span></div>
+    <div class="stat"><b id="rHint"></b><span>使用提示</span></div><div class="stat"><b id="rQuiz"></b><span>半程测验</span></div>
+  </div>
+  <div class="card form-stack">
+    <h2>回想明细</h2><p id="rAccNote"></p><div class="kwtags" id="rKws"></div>
     <ul class="ok-list" id="rAdvice"></ul>
-    <div class="row" style="margin-top:18px">
-      <button class="btn" id="btnAgain">再练一遍</button>
-      <button class="btn ghost" id="btnNewText">换一段内容</button>
-      <button class="btn ghost" id="btnHome2">回首页</button>
-    </div>
   </div>
-
-  <div class="page-no" aria-hidden="true">第 4 页 · 共 4 页</div>
+  <div class="row"><button type="button" class="btn big" id="btnAgain">再练同一篇</button><button type="button" class="btn ghost" id="btnNewText">换一篇内容</button><button type="button" class="btn ghost" id="btnHome2">回工作台复习</button></div>
 </section>
 
-</div><!-- /.wrap -->
-
-<!-- ===================== 全局遮罩：Loading ===================== -->
-<div class="veil" id="veil" role="status" aria-live="polite">
-  <div class="sheet" style="max-width:420px;text-align:center">
-    <div class="spin" aria-hidden="true"></div>
-    <h3 id="veilTitle" style="margin-bottom:6px">正在处理…</h3>
-    <p class="sub" id="veilMsg" style="margin:0">AI 正在思考，请稍候。</p>
+<section class="screen shell page" id="screen-profile" aria-labelledby="profileTitle" hidden inert>
+  <header class="page-head"><h1 id="profileTitle" tabindex="-1">个人中心</h1><p>查看自己的练习记录，调整阅读方式与连接。</p></header>
+  <div id="pBody" class="form-stack">
+    <div class="stat-grid">
+      <div class="stat"><b id="pCount">0</b><span>累计练习</span></div><div class="stat"><b id="pChars">0</b><span>累计字数</span></div>
+      <div class="stat"><b id="pAcc">—</b><span>平均首次正确率</span></div><div class="stat"><b id="pStreak">0</b><span>连续练习天数</span></div>
+    </div>
+    <section class="card form-stack"><h2>练习记录</h2><div id="historyList" class="hlist"></div><p class="muted small" id="statNote"></p>
+      <div class="row"><button type="button" class="btn ghost" id="btnSyncLocal" hidden>同步本机记录</button><span id="syncInfo" class="muted small"></span></div>
+    </section>
+    <div class="profile-grid">
+      <section class="card form-stack"><h2>显示与练习</h2><p class="muted">段长、关键词挖空、半程测验，以及大字、字体和朗读。</p>
+        <div><button type="button" class="btn ghost" id="profileSettings">打开练习设置</button></div>
+      </section>
+      <section class="card form-stack">
+        <h2 id="modelSettings" tabindex="-1">模型连接</h2>
+        <label class="field" for="hfToken">Hugging Face Token · 图片识字<input class="inp" id="hfToken" type="password" autocomplete="off" spellcheck="false" placeholder="未填写" /></label>
+        <label class="field" for="groqKey">Groq API Key · 关键词与测验<input class="inp" id="groqKey" type="password" autocomplete="off" spellcheck="false" placeholder="未填写" /></label>
+        <label class="check"><input type="checkbox" id="demoMode" /> 演示模式：用本机规则挖空、出题</label>
+        <label class="check"><input type="checkbox" id="rememberKeys" /> 在此浏览器记住密钥</label>
+        <p class="muted small">密钥只用于浏览器直连相应服务，不随账号同步。公共设备上请勿记住密钥。</p>
+        <p id="keyState" class="muted small" role="status"></p><div><button type="button" class="btn ghost sm" id="btnClearKeys">清除密钥</button></div>
+      </section>
+    </div>
+    <section class="card form-stack" id="pGuest"><h2>访客账号</h2><p>记录保存在此浏览器。</p><p class="muted" id="pGuestMode"></p>
+      <div class="row"><button type="button" class="btn ghost" id="pGoAuth">登录 / 注册</button><button type="button" class="btn ghost" id="pGoLearn">去练习</button></div>
+    </section>
+    <section class="card form-stack" id="pAcctCard" hidden>
+      <h2>我的账号</h2><div class="p-id"><span class="p-avatar" id="pAvatarBox" aria-hidden="true"></span><div><strong class="p-mail" id="pEmail"></strong><p class="muted small">注册于 <span id="pJoined"></span></p></div></div>
+      <div class="grid2"><label class="field" for="pNick">昵称<input class="inp" id="pNick" maxlength="24" /></label>
+        <label class="field" for="pAvatar">预设头像<select class="inp" id="pAvatar"></select></label></div>
+      <div class="row"><button type="button" class="btn" id="btnSaveProfile">保存资料</button><button type="button" class="btn ghost" id="btnLogout">退出登录</button><span class="muted small" id="profileState" role="status"></span></div>
+    </section>
+    <section class="card form-stack danger-zone"><h2>本机数据</h2><ul class="ok-list" id="pExplain"></ul><p class="muted small">清除当前分区的密钥与练习历史不会删除云端记录。</p><div><button type="button" class="btn warn" id="btnClearLocal">清除本机密钥与记录</button></div></section>
   </div>
-</div>
+</section>
 
-<!-- ===================== 全局遮罩：本机记录迁移 ===================== -->
-<div class="veil" id="migrateVeil" role="dialog" aria-modal="true" aria-labelledby="migrateTitle">
-  <div class="sheet msheet">
-    <span class="badge">个人数据</span>
-    <h3 id="migrateTitle" style="margin-top:10px">要把这台设备上的练习记录同步到云端吗？</h3>
-    <p class="muted" id="migrateDesc" style="margin:10px 0 0"></p>
-    <ul class="ok-list" style="margin-top:12px">
-      <li>同步后换浏览器或设备登录同一账号，仍能查看这些记录。</li>
-      <li>只同步练习统计与关键词明细，不会上传你的原文全文。</li>
-      <li>不同步也完全可以继续使用，记录只留在本机。</li>
-    </ul>
+<section class="screen shell page" id="screen-auth" aria-labelledby="authTitle" hidden inert>
+  <div class="auth-layout">
+    <header class="page-head"><h1 id="authTitle" tabindex="-1">账号与同步</h1><p>登录后可以跨设备查看统计与历史。使用访客身份，同样可以完成整次练习。</p><p class="muted small" id="authMode"></p></header>
+    <div class="form-stack">
+      <div class="card form-stack">
+        <div class="row" role="group" aria-label="登录方式" id="authTabs"><button type="button" class="chip on" id="tabEmail" aria-pressed="true">邮箱与密码</button><button type="button" class="chip" id="tabPhone" aria-pressed="false" hidden>手机验证码</button></div>
+        <div id="paneEmail" class="form-stack">
+          <label class="field" for="authEmail">邮箱<input class="inp" id="authEmail" type="email" inputmode="email" autocomplete="email" spellcheck="false" placeholder="name@example.com" /></label>
+          <label class="field" for="authNickname" id="nickRow" hidden>昵称（选填）<input class="inp" id="authNickname" maxlength="24" autocomplete="nickname" /></label>
+          <label class="field" for="authPwd">密码<input class="inp" id="authPwd" type="password" autocomplete="current-password" /></label>
+          <label class="field" id="pwd2Row" for="authPwd2" hidden>确认密码（注册至少 8 位）<input class="inp" id="authPwd2" type="password" autocomplete="new-password" /></label>
+          <div class="row"><button type="button" class="btn" id="btnSignin">登录</button><button type="button" class="btn ghost" id="btnSignup">注册新账号</button><button type="button" class="btn ghost sm" id="btnForgot">忘记密码</button></div>
+        </div>
+        <div id="panePhone" class="form-stack" hidden>
+          <label class="field" for="authPhone">手机号（含国家码）<input class="inp" id="authPhone" type="tel" autocomplete="tel" placeholder="+86…" /></label>
+          <label class="field" for="authOtp">短信验证码<input class="inp" id="authOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" /></label>
+          <div class="row"><button type="button" class="btn ghost" id="btnSendOtp">发送验证码</button><button type="button" class="btn" id="btnVerifyOtp">验证并登录</button></div>
+        </div>
+        <p class="muted small" id="phoneNote" hidden></p><p class="tip warn" id="authErr" role="alert" hidden></p>
+      </div>
+      <div class="card form-stack" id="recoverCard" hidden><h2>设置新密码</h2><p>邮件链接已验证身份。可以换一个密码，或保持原密码。</p>
+        <label class="field" for="newPwd">新密码<input class="inp" id="newPwd" type="password" autocomplete="new-password" /></label>
+        <label class="field" for="newPwd2">确认新密码<input class="inp" id="newPwd2" type="password" autocomplete="new-password" /></label>
+        <div class="row"><button type="button" class="btn" id="btnSavePwd">保存新密码</button><button type="button" class="btn ghost" id="btnSkipRecover">暂不修改</button></div>
+      </div>
+      <div><button type="button" class="btn ghost" id="authBack">返回工作台</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<dialog class="sheet-dialog" id="pasteVeil" aria-labelledby="pasteModalTitle">
+  <div class="sheet-content form-stack"><h2 id="pasteModalTitle">粘贴成教材</h2><p class="muted">把课文或笔记保存到「我的教材」，以后可从工作台进入复习。<span id="pasteChunk"></span></p>
+    <label class="field" for="pasteTitleInput">教材标题（选填）<input class="inp" id="pasteTitleInput" maxlength="40" placeholder="留空取正文前十个字" /></label>
+    <label class="field" for="pasteText">教材正文<textarea class="inp" id="pasteText" rows="6" spellcheck="false" placeholder="输入或粘贴至少 20 个字"></textarea></label>
+    <p class="muted small" id="pasteInfo">已输入 0 字</p>
+    <div class="row"><button type="button" class="btn" id="pasteConfirm">生成教材</button><button type="button" class="btn ghost" id="pasteCancel">取消</button></div>
+  </div>
+</dialog>
+<dialog class="sheet-dialog" id="sessionDetail" aria-labelledby="detailHeading">
+  <div class="sheet-content form-stack"><h2 id="detailHeading">单次练习详情</h2>
+    <label class="field" for="detailTitle">记录标题<input class="inp" id="detailTitle" maxlength="60" /></label>
+    <div><button type="button" class="btn ghost" id="btnRename">保存名称</button></div>
+    <p id="detailMeta" class="muted"></p><div class="tblwrap" role="region" aria-label="逐空作答明细" tabindex="0"><table class="tbl" id="detailBlanks"></table></div>
+    <p id="detailState" class="muted small" role="status"></p>
+    <div class="row"><button type="button" class="btn" id="detailClose">关闭详情</button><button type="button" class="btn warn" id="btnDeleteSession">删除这条记录</button></div>
+  </div>
+</dialog>
+<dialog class="sheet-dialog" id="migrateVeil" aria-labelledby="migrateTitle">
+  <div class="sheet-content form-stack"><h2 id="migrateTitle">同步这台设备的记录？</h2>
+    <p id="migrateDesc"></p><p class="muted">只同步练习统计与关键词明细，不上传教材全文。也可以先跳过，以后从个人中心同步。</p>
     <p class="tip warn" id="migrateState" role="status" hidden></p>
-    <div class="row" style="margin-top:16px">
-      <button class="btn" id="btnMigrateYes">开始同步</button>
-      <button class="btn ghost" id="btnMigrateNo">这次先不同步</button>
-    </div>
+    <div class="row"><button type="button" class="btn" id="btnMigrateYes">开始同步</button><button type="button" class="btn ghost" id="btnMigrateNo">暂不同步</button></div>
   </div>
-</div>
-
-<!-- ===================== 全局遮罩：闯关测验 ===================== -->
+</dialog>
+<div class="veil" id="veil" role="status" aria-live="polite"><div class="sheet form-stack"><h2 id="veilTitle">正在处理</h2><p class="muted" id="veilMsg"></p></div></div>
 <div class="veil" id="quizVeil" role="dialog" aria-modal="true" aria-labelledby="quizTitle">
-  <div class="sheet">
-    <span class="badge amber">阶段性闯关测验</span>
-    <h3 id="quizTitle" style="margin-top:10px">已练到一半，先答对这道题再解锁后续内容</h3>
-    <div class="q-body" id="qBody"></div>
-    <div id="qArea"></div>
-    <p class="muted" id="qTry" style="margin:6px 0 12px"></p>
-    <div class="row" style="justify-content:flex-end">
-      <button class="btn ghost sm" id="qSkipBtn" style="display:none">这题先跳过</button>
-      <button class="btn" id="qSubmit">提交答案</button>
-    </div>
+  <div class="sheet form-stack"><h2 id="quizTitle">半程回想测验</h2><p class="q-body" id="qBody"></p>
+    <div id="qArea"></div><p class="muted" id="qTry" role="status"></p>
+    <div class="row"><button type="button" class="btn" id="qSubmit">提交答案</button><button type="button" class="btn ghost" id="qSkipBtn" hidden>这题先跳过</button></div>
   </div>
 </div>
+<div id="toast" aria-live="polite" aria-atomic="false" aria-relevant="additions"></div>
 
-<div id="toast" aria-live="polite" aria-atomic="true"></div>
-
-<!-- Supabase SDK（本地副本，classic script，暴露全局 supabase） -->
-<script src="vendor/supabase.js?v=20261129a"></script>
-<!-- 真实配置：Project URL / anon key，不入库；缺失时自动降级为本地模式 -->
-<script src="js/config.js?v=20261129a"></script>
-<script src="js/shared.js?v=20261129a"></script>
-<script src="js/core.js?v=20261129a"></script>
-<script src="js/store.js?v=20261129a"></script>
-<script src="js/db.js?v=20261129a"></script>
-<script src="js/api.js?v=20261129a"></script>
-<script src="js/text.js?v=20261129a"></script>
-<script src="js/keywords.js?v=20261129a"></script>
-<script src="js/quiz.js?v=20261129a"></script>
-<script src="js/practice.js?v=20261129a"></script>
-<script src="js/report.js?v=20261129a"></script>
-<script src="js/auth.js?v=20261129a"></script>
-<script src="js/cloud.js?v=20261129a"></script>
-<script src="js/history.js?v=20261129a"></script>
-<script src="js/profile.js?v=20261129a"></script>
-<script src="js/review.js?v=20261129a"></script>
-<script src="js/app.js?v=20261129a"></script>
+<script src="vendor/supabase.js"></script>
+<!-- 可选的公开账号配置；缺失不妨碍访客在浏览器内完整学习。 -->
+<script src="js/config.js"></script>
+<script src="js/shared.js"></script>
+<script src="js/core.js"></script>
+<script src="js/store.js"></script>
+<script src="js/db.js"></script>
+<script src="js/api.js"></script>
+<script src="js/text.js"></script>
+<script src="js/keywords.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/report.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/history.js"></script>
+<script src="js/profile.js"></script>
+<script src="js/review.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

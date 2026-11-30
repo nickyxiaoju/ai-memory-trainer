@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 本地静态服务器：只服务 web/ 目录，零依赖。
- * 用法：npm run dev:classic（或 node scripts/serve.mjs --port 8080）
+ * 用法：npm run dev（或 node scripts/serve.mjs --port 8080）
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -94,7 +94,7 @@ const server = createServer(async (req, res) => {
 
 server.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') {
-    console.error(`端口 ${port} 已被占用。换一个端口：npm run dev:classic -- --port 5174`);
+    console.error(`端口 ${port} 已被占用。换一个端口：npm run dev -- --port 5174`);
   } else {
     console.error(err);
   }
@@ -102,5 +102,5 @@ server.on('error', (err) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`AI 沉浸式记忆练习助手：http://${host}:${port}/`);
+  console.log(`AI 沉浸式记忆训练助手：http://${host}:${port}/`);
 });

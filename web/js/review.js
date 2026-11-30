@@ -95,13 +95,15 @@ function reviewBtn(id, cls, txt, onClick) {
 
 const Review = {
   queue: [],          // 今日待复习记录
-  index: new Map(),   // checkpointId -> {question, answer, docTitle, segOrder}
+  index: new Map(),   // checkpointId -> 题干、答案与所属段
   scheduled: 0,       // 表里全部记录数
   learnedToday: 0,    // 今天新学、还没复习过的检查点数
   nextDueAt: 0,       // 最近一次未到期的时间戳（0 = 没有）
   pos: 0,             // 当前卡片
   revealed: false,    // 本题答案是否已展开
   day: { key: '', done: [] },
+  revision: 0,        // 较晚的读取或作答使较早的异步刷新失效
+  grading: null,      // 正在提交的一张卡；不允许在这次写入中途再次打分
 
   /* ---------- 检查点：与练习页共用同一批关键词 ---------- */
 
@@ -126,7 +128,7 @@ const Review = {
   async ensureCheckpoints(doc) {
     if (Array.isArray(doc.checkpoints) && doc.checkpoints.length) return doc.checkpoints;
     doc.checkpoints = this.buildCheckpoints(doc);
-    try { await DB.saveDocument(doc); } catch (e) { console.warn('checkpoints 回写失败', e); }
+    await DB.saveDocument(doc);
     return doc.checkpoints;
   },
 
@@ -138,33 +140,29 @@ const Review = {
    * 已存在的记录一律不动间隔：重学不该把 7 天档打回 1 天。
    */
   async onSegmentDone(segIdx) {
-    if (!S.docId || !Array.isArray(S.checkpoints) || !S.checkpoints.length) return 0;
-    const seg = S.segments && S.segments[segIdx];
-    if (!seg) return 0;
+    const docId = S.docId;
+    if (!docId || !Array.isArray(S.checkpoints)) return 0;
+    const seg = S.segments[segIdx];
     const cps = S.checkpoints.filter(c => c.segmentId === seg.id);
     if (!cps.length) return 0;
     const now = reviewNow();
     let created = 0;
-    for (const cp of cps) {
-      let rec = null;
-      try { rec = await DB.getReview(cp.id); } catch (e) { rec = null; }
-      if (rec && rec.nextReviewAt) continue;
-      try {
-        await DB.saveReview({
-          checkpointId: cp.id,
-          docId: S.docId,
-          learnedAt: now,
-          interval: 1,
-          nextReviewAt: now + DAY_MS,
-          correctCount: 0,
-          wrongCount: 0,
-          lastResult: 'learned'
-        });
-        created++;
-      } catch (e) {
-        toast('复习计划没存住：' + (e && e.message ? e.message : e), 'err');
-        return created;
-      }
+    try {
+      // 检查与创建在同一事务内。重练、跨标签页或已开始复习都不覆盖原排期。
+      await DB.tx('reviews', 'readwrite', store => {
+        for (const cp of cps) {
+          const get = store.get(cp.id);
+          get.onsuccess = () => {
+            if (get.result && get.result.nextReviewAt) return;
+            store.put({ checkpointId: cp.id, docId, learnedAt: now, interval: 1,
+              nextReviewAt: now + DAY_MS, correctCount: 0, wrongCount: 0, lastResult: 'learned' });
+            created++;
+          };
+        }
+      });
+    } catch (e) {
+      toast('复习计划未能保存：' + friendlyErr(e), 'err');
+      return 0;
     }
     if (created) toast('本段 ' + created + ' 个检查点已排进复习计划，明天开始复习', 'good');
     return created;
@@ -197,16 +195,31 @@ const Review = {
     const bar = $('debugBar');
     if (rHost && panel && panel.parentNode !== rHost) rHost.appendChild(panel);
     if (dHost && bar && bar.parentNode !== dHost) dHost.appendChild(bar);
+    this.revealed = false;
+    this.render();
   },
 
   async refresh() {
+    const version = ++this.revision;
+    if (this.grading) {
+      try { await this.grading; } catch { /* 写入方会提示错误，仍读取实际存储 */ }
+    }
     loadClock();   // 先恢复调试时钟，loadDay 的「第几天」要用模拟日期算
     const [revs, docs] = await Promise.all([DB.listReviews(), DB.listDocuments()]);
-    this.index = new Map();
-    docs.forEach(d => (d.checkpoints || []).forEach((c, i) => {
-      this.index.set(c.id, { question: c.question, answer: c.answer, docTitle: d.title, segOrder: i });
-    }));
+    if (version !== this.revision) return;
+    this.index.clear();
+    for (const d of docs) {
+      const texts = new Map((d.segments || []).map((s, i) => [s.id || d.docId + '-s' + i, s.text]));
+      for (const c of d.checkpoints || []) this.index.set(c.id, {
+        question: c.question, answer: c.answer, docTitle: d.title,
+        segmentId: c.segmentId, text: texts.get(c.segmentId)
+      });
+    }
     this.scheduled = revs.length;
+    const previousDay = this.day.key;
+    const previous = this.queue[this.pos];
+    const focus = document.activeElement;
+    const focusId = $('wbReviewCard').contains(focus) ? focus.id : '';
     this.day = this.loadDay();
     const eod = endOfReviewDay();
     this.queue = revs
@@ -218,54 +231,81 @@ const Review = {
     this.learnedToday = revs.filter(r => r && r.lastResult === 'learned' && r.learnedAt >= sod).length;
     const later = revs.filter(r => r && r.nextReviewAt > eod).sort((a, b) => a.nextReviewAt - b.nextReviewAt);
     this.nextDueAt = later.length ? later[0].nextReviewAt : 0;
-    this.pos = 0;
-    this.revealed = false;
+    const samePos = previous && previousDay === this.day.key
+      ? this.queue.findIndex(r => r.checkpointId === previous.checkpointId) : -1;
+    this.pos = samePos < 0 ? 0 : samePos;
+    this.revealed = samePos >= 0 && this.revealed;
     this.render();
+    if (focusId && !$('wbReviewCard').hidden) ($(focusId) || $('wbReviewBody')).focus({ preventScroll: true });
   },
 
   /* ---------- 打分与推进 ---------- */
 
+  protectedCard(rec, cp) {
+    return S.inPractice && cp && S.segments.some((seg, i) =>
+      (i === S.idx || !seg.done) &&
+      ((rec.docId === S.docId && seg.id === cp.segmentId) || (cp.text && cp.text === seg.text)));
+  },
+
   async grade(remembered) {
-    const rec = this.queue[this.pos];
-    if (!rec) return;
+    const shown = this.queue[this.pos];
+    if (!shown || !this.revealed || this.grading || this.protectedCard(shown, this.index.get(shown.checkpointId))) return;
     const now = reviewNow();
-    if (remembered) {
-      rec.correctCount = (rec.correctCount | 0) + 1;
-      rec.interval = nextInterval(rec.interval || 1);
-      rec.lastResult = 'ok';
-    } else {
-      rec.wrongCount = (rec.wrongCount | 0) + 1;
-      rec.interval = 1;
-      rec.lastResult = 'again';
-    }
-    rec.lastReviewedAt = now;
-    rec.nextReviewAt = now + rec.interval * DAY_MS;   // 下次 = 现在 + 新间隔
-    try {
-      await DB.saveReview(rec);
-    } catch (e) {
-      toast('这次作答没存住：' + (e && e.message ? e.message : e), 'err');
+    const interval = remembered ? nextInterval(shown.interval || 1) : 1;
+    const rec = { ...shown, interval, lastReviewedAt: now, nextReviewAt: now + interval * DAY_MS,
+      lastResult: remembered ? 'ok' : 'again',
+      correctCount: (shown.correctCount | 0) + (remembered ? 1 : 0),
+      wrongCount: (shown.wrongCount | 0) + (remembered ? 0 : 1) };
+    this.revision++;
+    let saved = false;
+    this.grading = DB.tx('reviews', 'readwrite', store => {
+      const get = store.get(rec.checkpointId);
+      get.onsuccess = () => {
+        // 另一标签页已复习这张卡时，不能再拿旧间隔把它写回去。
+        if (!get.result || get.result.nextReviewAt !== shown.nextReviewAt) return;
+        store.put(rec);
+        saved = true;
+      };
+    });
+    try { await this.grading; }
+    catch (e) { toast('这次作答未保存：' + friendlyErr(e), 'err'); return; }
+    finally { this.grading = null; }
+    if (!saved) {
+      await this.refresh();
+      toast('这张卡的排期已更新，已重新读取。');
       return;
     }
+    this.day = this.loadDay();
     if (!this.day.done.includes(rec.checkpointId)) this.day.done.push(rec.checkpointId);
     this.saveDay();
-    this.queue.splice(this.pos, 1);                   // 做完的这条今天不再出现，下一张顶上来
+    this.nextDueAt = Math.min(this.nextDueAt || Infinity, rec.nextReviewAt);
+    const keepFocus = $('wbReviewCard').contains(document.activeElement);
+    this.queue.splice(this.pos, 1);
+    this.remask(keepFocus);
+    toast('已记录，下次复习：' + dueDateLabel(rec.nextReviewAt) + '（间隔 ' + interval + ' 天）。', 'good');
+  },
+
+  remask(focus) {
     this.revealed = false;
     this.render();
-    toast(remembered ? '记得，下次隔 ' + rec.interval + ' 天再问' : '忘了，间隔回到 1 天，明天再来', 'good');
+    if (focus) $('wbReviewBody').focus({ preventScroll: true });
   },
 
   skip() {
-    if (!this.queue.length) return;
+    if (this.grading || this.pos >= this.queue.length) return;
     this.pos++;
-    this.revealed = false;
-    this.render();
+    this.remask(true);
   },
 
   reveal() {
+    const rec = this.queue[this.pos];
+    const cp = rec && this.index.get(rec.checkpointId);
+    if (!cp || this.protectedCard(rec, cp) || this.grading || this.revealed) return;
     this.revealed = true;
     this.render();
-    const ans = $('wbReviewAnswer');
-    if (ans) ans.focus();
+    const answer = $('wbReviewAnswer');
+    answer.focus({ preventScroll: true });
+    UI.reveal(answer);
   },
 
   /* ---------- 渲染 ---------- */
@@ -280,8 +320,8 @@ const Review = {
     const clockLabel = $('wbClockLabel');
     if (clockLabel) {
       clockLabel.textContent = clockOffsetMs
-        ? '调试时钟 +' + Math.round(clockOffsetMs / DAY_MS) + ' 天'
-        : '调试时钟 未拨快';
+        ? '已拨快 ' + Math.round(clockOffsetMs / DAY_MS) + ' 天'
+        : '使用真实日期';
     }
     // 练习屏窄屏的「复习 N」按钮数字跟着队列走，两屏共用一份数据
     const cnt = $('pReviewCount');
@@ -294,11 +334,15 @@ const Review = {
       $('wbStatStreak').textContent = this.scheduled;
     }
 
+    const body = $('wbReviewBody');
+    const acts = $('wbReviewActions');
+    body.replaceChildren();
+    acts.replaceChildren();
     const total = this.queue.length + this.day.done.length;
     if (!total) {
       card.hidden = true;
       if (empty) {
-        empty.style.display = '';
+        empty.hidden = false;
         // 今天刚写完空时队列为 0 是排期的正常结果（下次到期=明天），
         // 但只写「暂无待复习内容」会让人以为没同步：这里把刚排进去的项数与到期日直说。
         const hint = $('wbReviewEmptyHint');
@@ -312,31 +356,25 @@ const Review = {
       }
       return;
     }
-    if (empty) empty.style.display = 'none';
+    if (empty) empty.hidden = true;
     card.hidden = false;
 
     $('wbReviewProg').textContent = this.day.done.length + ' / ' + total;
-    $('wbReviewBar').style.width = Math.round(this.day.done.length / total * 100) + '%';
-
-    const body = $('wbReviewBody');
-    const acts = $('wbReviewActions');
-    body.innerHTML = '';
-    acts.innerHTML = '';
+    const bar = $('wbReviewBar');
+    bar.style.transform = 'scaleX(' + this.day.done.length / total + ')';
+    bar.parentElement.setAttribute('aria-valuemax', total);
+    bar.parentElement.setAttribute('aria-valuenow', this.day.done.length);
 
     // 队列见底：要么全部完成，要么这一轮把剩下的都跳过了
     if (this.pos >= this.queue.length) {
       const left = this.queue.length;
       $('wbReviewDue').textContent = left ? '这一轮过完了' : '今日复习完成';
       body.appendChild(reviewText('p', 'wb-review-done',
-        left ? '跳过的 ' + left + ' 项还留在今天，可以再来一轮。' : '今天该复习的都复习完了，明天见。'));
+        left ? '跳过的 ' + left + ' 项还留在今天，可以再来一轮。'
+          : '今日队列已完成。' + (this.nextDueAt ? '下一次到期：' + dueDateLabel(this.nextDueAt) + '。' : '')));
       if (left) {
-        acts.appendChild(reviewBtn('wbReviewAgain', 'btn ghost sm', '再看一遍跳过的', () => { this.pos = 0; this.revealed = false; this.render(); }));
+        acts.appendChild(reviewBtn('wbReviewAgain', 'btn ghost sm', '再看跳过的卡片', () => { this.pos = 0; this.remask(true); }));
       }
-      return;
-    }
-    if (!this.queue.length) {
-      $('wbReviewDue').textContent = '今日复习完成';
-      body.appendChild(reviewText('p', 'wb-review-done', '今天该复习的都复习完了，明天见。'));
       return;
     }
 
@@ -347,26 +385,31 @@ const Review = {
     body.appendChild(reviewText('div', 'wb-review-meta',
       '第 ' + (this.pos + 1) + ' / ' + this.queue.length + ' 张 · 当前间隔 ' + (rec.interval | 0) + ' 天 · 错过 ' + (rec.wrongCount | 0) + ' 次'));
 
-    body.appendChild(reviewText('p', 'wb-review-q', cp && cp.question ? cp.question : '（这条检查点的原文已经不在教材里了）'));
-
-    if (cp && cp.docTitle) body.appendChild(reviewText('p', 'wb-review-src', '出自《' + cp.docTitle + '》'));
-
-    acts.appendChild(reviewBtn('wbReviewSkip', 'btn ghost sm', '跳过', () => this.skip()));
+    if (!cp || !cp.answer || this.protectedCard(rec, cp)) {
+      body.appendChild(reviewText('p', 'wb-review-q', cp && cp.answer
+        ? '这张卡来自正在练习的段落。完成练习后，再回来复习。' : '这张卡的原文已不在教材中。'));
+      acts.appendChild(reviewBtn('wbReviewSkip', 'btn ghost sm', '跳过这张', () => this.skip()));
+      return;
+    }
+    // 老教材可能只遮了答案的第一次出现；题名本身也可能由正文首行生成。
+    const question = String(cp.question || '').replaceAll(cp.answer, '______');
+    body.appendChild(reviewText('p', 'wb-review-q', question));
     if (!this.revealed) {
       acts.appendChild(reviewBtn('wbReviewReveal', 'btn sm', '显示答案', () => this.reveal()));
+      acts.appendChild(reviewBtn('wbReviewSkip', 'btn ghost sm', '跳过这张', () => this.skip()));
       return;
     }
 
-    const ansEl = reviewText('p', 'wb-review-a', '答案：' + (cp ? cp.answer : '—'));
+    const ansEl = reviewText('p', 'wb-review-a', '答案：' + cp.answer);
     ansEl.id = 'wbReviewAnswer';
     ansEl.tabIndex = -1;            // 静态段落默认不可聚焦，键盘读者展开答案后要能把焦点送过去
     body.appendChild(ansEl);
-    acts.innerHTML = '';
+    if (cp.docTitle) body.appendChild(reviewText('p', 'wb-review-src', '出自《' + cp.docTitle + '》'));
     acts.appendChild(reviewBtn('wbReviewForget', 'btn ghost sm', '忘了', () => this.grade(false)));
     acts.appendChild(reviewBtn('wbReviewRemember', 'btn sm', '记得', () => this.grade(true)));
   },
 
-  /* ---------- 临时调试：把「现在」拨快一天（演示前删掉这段与两个按钮） ---------- */
+  /* ---------- 演示时钟：不修改已有排期 --------------------------------- */
 
   /**
    * 只加时钟偏移，一条记录都不改：点 N 次就是过了 N 天，能连续累加。
@@ -374,17 +417,19 @@ const Review = {
    * 上一版把 nextReviewAt 往过去挪又手动清 done，才会出现「推进到第 2 天就卡住」。
    */
   async shiftOneDay() {
+    if (this.grading) return;
     clockOffsetMs += DAY_MS;
     saveClock();
     await this.refresh();
     const days = Math.round(clockOffsetMs / DAY_MS);
-    toast('调试时钟 +' + days + ' 天，今日到期 ' + this.queue.length + ' 项', 'warn');
+    toast('演示时钟 +' + days + ' 天，今日到期 ' + this.queue.length + ' 项');
   },
 
   async resetClock() {
+    if (this.grading) return;
     clockOffsetMs = 0;
     saveClock();
     await this.refresh();
-    toast('调试时钟已归零，回到真实今天', 'warn');
+    toast('已恢复真实日期');
   }
 };

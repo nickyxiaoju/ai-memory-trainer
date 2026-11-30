@@ -6,8 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../../',import.meta.url)), shots=join(root,'shots');
-const site=new URL(process.env.FOLIO_TEST_URL || 'http://127.0.0.1:5173/');
-assert.ok(['127.0.0.1','localhost'].includes(site.hostname),'仅测试本机服务');
+const mode=process.argv[3] || 'prototype'; assert.ok(['web','prototype'].includes(mode));
+const web=mode==='web';
+const site=new URL(web ? process.env.WEB_TEST_URL || 'http://127.0.0.1:5192/' : process.env.FOLIO_TEST_URL || 'http://127.0.0.1:5173/');
+const local=['127.0.0.1','localhost'].includes(site.hostname);
+assert.ok(web ? ((local && site.protocol==='http:') || site.protocol==='https:') : local,'远端 web 预览须显式提供 HTTPS；原型仅限本机');
+assert.ok(!site.username && !site.password && (!web || (!site.search && !site.hash)),'请使用不含凭据的预览入口');
 const kind=process.argv[2] || 'desktop'; assert.ok(['desktop','mobile'].includes(kind));
 const mobile=kind==='mobile', [width,height]=mobile?[390,844]:[1440,900];
 let chrome=process.env.CHROME_BIN;
@@ -20,10 +24,46 @@ const browserWS=await new Promise((ok,no)=>{let s='';ch.stderr.on('data',b=>{s+=
 const pages=await fetch(browserWS.replace('ws:','http:').replace(/\/devtools\/browser\/.*/, '/json/list')).then(r=>r.json());
 const ws=new WebSocket(pages.find(t=>t.type==='page').webSocketDebuggerUrl);await once(ws,'open');
 let id=0;const pending=new Map(), errors=[], badRequests=[];
-ws.addEventListener('message',e=>{const v=JSON.parse(e.data);if(v.id){const h=pending.get(v.id);if(h){pending.delete(v.id);if(v.error)h.no(Error(v.error.message));else h.ok(v.result);}}else if(v.method==='Runtime.exceptionThrown')errors.push(v.params.exceptionDetails.exception?.description||v.params.exceptionDetails.text);else if(v.method==='Network.responseReceived'&&v.params.response.status>=400)badRequests.push([v.params.response.status,v.params.response.url]);});
+const events=new Map(), requests=new Map(), failed=[], external=new Set(), config404=new Set();
+const unexpectedServices=new Set();
+const configPath=new URL('js/config.js',site).pathname;
+function on(method,fn){if(!events.has(method))events.set(method,new Set());const set=events.get(method);set.add(fn);return ()=>set.delete(fn);}
+function route(raw){
+ try{
+  const u=new URL(raw);
+  if(!['http:','https:'].includes(u.protocol))return u.protocol;
+  if(u.origin!==site.origin){external.add(u.origin);return u.origin;}
+  // No query strings, fragments, user info, remote SDK messages or arbitrary URL paths in evidence.
+  return u.pathname===configPath || /\/(?:css|js|assets|vendor)\/[\w./-]+$/.test(u.pathname) ? u.pathname : '<same-origin>';
+ }catch{return '<unknown>';}
+}
+ws.addEventListener('message',e=>{
+ const v=JSON.parse(e.data);
+ if(v.id){const h=pending.get(v.id);if(h){pending.delete(v.id);if(v.error)h.no(Error(v.error.message));else h.ok(v.result);}return;}
+ const p=v.params;
+ if(v.method==='Runtime.exceptionThrown'){
+  const x=p.exceptionDetails;errors.push(web ? `${x.exception?.className||'Exception'} at ${route(x.url||x.stackTrace?.callFrames[0]?.url)}:${x.lineNumber+1}` : x.exception?.description||x.text);
+ }else if(v.method==='Network.requestWillBeSent' && web){
+  const u=new URL(p.request.url);
+  requests.set(p.requestId,route(p.request.url));
+  if(['api.groq.com','router.huggingface.co','api-inference.huggingface.co'].includes(u.hostname) || /lxgw-wenkai/i.test(u.pathname))unexpectedServices.add(u.hostname);
+ }else if(v.method==='Network.responseReceivedExtraInfo' && web && p.statusCode===404 && requests.get(p.requestId)===configPath){
+  // Chromium may report a blocked script's HTTP status only in ExtraInfo, then emit loadingFailed.
+  config404.add(p.requestId);
+ }else if(v.method==='Runtime.consoleAPICalled' && web && p.type==='error'){
+  errors.push('console.error at '+route(p.stackTrace?.callFrames[0]?.url));
+ }else if(v.method==='Network.responseReceived' && p.response.status>=400){
+  const path=web ? route(p.response.url) : p.response.url;
+  if(web && p.response.status===404 && path===configPath)config404.add(p.requestId);
+  else badRequests.push([p.response.status,path]);
+ }else if(v.method==='Network.loadingFailed' && web){
+  failed.push({id:p.requestId,where:requests.get(p.requestId)||'<unknown>',reason:/^net::ERR_[A-Z0-9_]+$/.test(p.errorText)?p.errorText:'loadingFailed'});
+ }
+ for(const fn of events.get(v.method)||[])fn(p);
+});
 function send(method,params={}){return new Promise((ok,no)=>{const n=++id;pending.set(n,{ok,no});ws.send(JSON.stringify({id:n,method,params}));});}
-async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||expression);return r.result.value;}
-async function wait(expr){const until=Date.now()+10000;while(Date.now()<until){if(await js(expr))return;await new Promise(r=>setTimeout(r,40));}throw Error('Timed out waiting for '+expr+': '+await js('document.body.innerText.slice(-1400)'));}
+async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(web ? 'DOM observation failed: '+(r.exceptionDetails.exception?.className||'exception')+' in '+expression.slice(0,180) : r.exceptionDetails.exception?.description||expression);return r.result.value;}
+async function wait(expr){const until=Date.now()+10000;while(Date.now()<until){if(await js(expr))return;await new Promise(r=>setTimeout(r,40));}const state=web ? await js(`({screen:document.querySelector('.screen.on')?.id,focus:document.activeElement?.id,dialog:document.querySelector('dialog[open]')?.id})`) : await js('document.body.innerText.slice(-1400)');throw Error('Timed out waiting for '+expr+': '+JSON.stringify(state));}
 async function click(sel){
  const selector=JSON.stringify(sel);await wait(`!!document.querySelector(${selector})`);
  const pt=await js(`(()=>{const e=document.querySelector(${selector});e.scrollIntoView({block:'center',inline:'nearest'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,visible:r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth}})()`);
@@ -34,13 +74,24 @@ async function write(sel,text){await js(`document.querySelector(${JSON.stringify
 async function fill(sel,text){await js(`document.querySelector(${JSON.stringify(sel)}).select()`);await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Backspace',code:'Backspace',windowsVirtualKeyCode:8});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Backspace',code:'Backspace',windowsVirtualKeyCode:8});await write(sel,text);}
 async function key(key,code=key,vk=0){await send('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:vk});await send('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk});}
 async function tab(shift=false){const modifiers=shift?8:0;await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers});}
-async function shot(name){await js("document.querySelector('#notice')?.classList.remove('show')");const v=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(shots+'/'+name+'.png',Buffer.from(v.data,'base64'));}
+async function shot(name){const v=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(shots+'/'+name+'.png',Buffer.from(v.data,'base64'));}
 const trigger = s=>`[data-act="${s}"]`;
 async function upload(path){await click('.brand-button');const doc=await send('DOM.getDocument');const input=await send('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#import-file'});await send('DOM.setFileInputFiles',{files:[path],nodeId:input.nodeId});}
 async function fit(){const r=await js(`({width:innerWidth,height:innerHeight,scroll:document.documentElement.scrollWidth,main:document.querySelector('#main').scrollWidth,mainWidth:document.querySelector('#main').clientWidth})`);assert.equal(r.width,width);assert.equal(r.height,height);assert.ok(r.scroll<=width,JSON.stringify(r));assert.ok(r.main<=r.mainWidth+1,JSON.stringify(r));return r;}
 async function blankBoxes(){return js(`[...document.querySelectorAll('.blank-wrap')].map(w=>{const a=w.getBoundingClientRect(),b=document.querySelector('.pdf-sheet').getBoundingClientRect();return {x:(a.x-b.x)/b.width,y:(a.y-b.y)/b.height,w:a.width/b.width,h:a.height/b.height}})`) }
 try{
  await send('Runtime.enable');await send('Network.enable');await send('Page.enable');await send('DOM.enable');
+ if(web){
+  try{
+   const {runWebJourney}=await import('./web-journey.mjs');
+   await runWebJourney({site,mobile,width,height,kind,dir,shots,on,send,js,wait,click,fill,key,tab,shot});
+   assert.deepEqual(errors,[],'未处理的页面异常');assert.deepEqual(badRequests,[],'非预期 HTTP 错误');
+   assert.deepEqual(failed.filter(f=>!config404.has(f.id)),[],'未成功加载的请求');
+   assert.deepEqual([...unexpectedServices],[],'默认访客流程不应请求远程手写字体或推理');
+  }finally{
+   console.log(kind,'web network', {offsiteOrigins:[...external],optionalConfig404:config404.size,httpErrors:badRequests,loadingFailed:failed.map(({where,reason})=>({where,reason})),exceptions:errors});
+  }
+ }else{
  await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await send('Page.navigate',{url:site.href});await wait(`document.querySelector('#pdf-img')?.naturalWidth>0`);await wait(`document.querySelector('#checkpoint')`);await js('document.fonts.ready.then(()=>true)');
  console.log(kind,'entry',await fit());await shot(kind+'-reader');
@@ -105,4 +156,5 @@ try{
   const old=dir+'/旧稿.ppt';await writeFile(old,'not a ppt');await upload(old);await wait('document.querySelector("#import-state")?.textContent.includes("另存")');
  }
  assert.deepEqual(errors,[]);console.log(kind,'completed; console errors:',errors,'unexpected HTTP errors:',badRequests);assert.deepEqual(badRequests,[]);
+ }
 }finally{ws.close();const stopped=once(ch,'close');ch.kill();await stopped;await rm(dir,{recursive:true,force:true,maxRetries:3});}

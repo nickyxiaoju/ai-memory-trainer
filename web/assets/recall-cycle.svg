@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 406" role="img" aria-labelledby="title">
+  <title id="title">读懂、回想、留下：从高亮词语到留空，再到核对。</title>
+  <defs>
+    <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.15" fill="#b8c9ff"/></pattern>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><path d="M0 0v8" stroke="#b8c9ff" stroke-width="2"/></pattern>
+  </defs>
+  <path fill="#2854ff" d="M0 0h600v406H0z"/>
+  <path fill="url(#dots)" opacity=".5" d="M0 0h215v72H0zm402 323h198v83H402z"/>
+  <g fill="none" stroke="#a9bbff" opacity=".58" stroke-width="1.4">
+    <path d="M-65 344C69 398 146 382 213 286S369 52 510 20 658 21 673 32"/>
+    <path d="M-65 358C77 412 154 396 221 300S377 66 518 34 666 35 681 46"/>
+    <path d="M-65 372C85 426 162 410 229 314S385 80 526 48 674 49 689 60"/>
+    <path d="M-65 386C93 440 170 424 237 328S393 94 534 62 682 63 697 74"/>
+  </g>
+  <g fill="none" stroke="#dce4ff" stroke-width="2" opacity=".8"><path d="M28 28h16m-8-8v16m510 332h16m-8-8v16"/></g>
+  <g transform="rotate(-7 300 203)" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="47" font-weight="800" text-anchor="middle" dominant-baseline="central">
+    <!-- A highlighted phrase, lifted from the surrounding lines. -->
+    <path fill="#dffe52" d="M-26 63h366l-20 76H-46z"/>
+    <path fill="#151821" d="M-10 88h85v6h-85zm0 15h61v6h-61z"/>
+    <path fill="none" stroke="#151821" stroke-width="6" d="M137 80h-18v43h18m122-43h18v43h-18"/>
+    <text fill="#151821" x="198" y="100">读懂</text>
+    <path d="M358 102h62q35 0 35 35v16" fill="none" stroke="#e9eeff" stroke-dasharray="5 7" stroke-width="2.5"/>
+    <!-- The middle strip removes the highlighted word, leaving a writing line. -->
+    <path fill="#141821" d="M105 164h527v78H84z"/>
+    <text fill="#f8f9ff" x="191" y="202">回想</text>
+    <path fill="none" stroke="#dffe52" stroke-width="5" d="M288 196v20h104v-20"/>
+    <path fill="#75809e" d="M431 193h167v5H431zm0 16h107v5H431z"/>
+    <path d="M79 204H49q-28 0-28 28v46q0 22 22 22h89" fill="none" stroke="#e9eeff" stroke-dasharray="5 7" stroke-width="2.5"/>
+    <!-- The check punches through a ruled strip rather than simulating a score. -->
+    <path fill="#edf0ff" d="M170 268h417l-18 76H151z"/>
+    <path fill="url(#hatch)" d="M543 268h45l-19 76h-45z"/>
+    <text fill="#141821" x="263" y="306">留下</text>
+    <path d="M346 300h55m-55 13h38" fill="none" stroke="#8a94b3" stroke-width="4"/>
+    <g transform="rotate(7 457 303)">
+      <circle cx="457" cy="303" r="49" fill="#141821"/>
+      <circle cx="453" cy="297" r="48" fill="#dffe52" stroke="#141821" stroke-width="3"/>
+      <path d="m429 297 17 17 33-36" fill="none" stroke="#141821" stroke-width="10" stroke-linecap="square" stroke-linejoin="miter"/>
+    </g>
+  </g>
+</svg>

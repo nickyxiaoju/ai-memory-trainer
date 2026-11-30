@@ -71,7 +71,8 @@ const History = {
 
     const totalBlanks = blanks.length;
     const firstTryOk = blanks.filter(b => b.firstTry).length;
-    const retryOk = blanks.filter(b => !b.firstTry && b.attempts > 1 && !b.hint).length;
+    const retryOk = segs.reduce((n, seg) => n + (seg.blanks || []).filter(b =>
+      b.state === 'ok' && b.firstTry === false && !b.hinted).length, 0);
     const hinted = blanks.filter(b => b.hint).length;
     // 按空口径是阶段 4 的正式算法；一段都没挖出空时（纯标点文本）退回字符口径，避免出现 0/0
     const accByBlank = totalBlanks ? Math.round(firstTryOk / totalBlanks * 100) : null;
@@ -81,10 +82,10 @@ const History = {
       id: newId(),                         // 即 sessions.client_id，迁移去重键
       ts: now,
       localDate: localDateOf(now),
-      title: titleFromText($('srcText') ? $('srcText').value : ''),
+      title: S.practiceSource.title,
       totalChars: totalChars,
       segmentCount: segs.length,
-      segmentsDone: completed ? segs.length : S.idx,
+      segmentsDone: segs.filter(seg => seg.done).length,
       totalBlanks: totalBlanks,
       firstTryCorrect: firstTryOk,
       // 下面两项只给报告页的「建议」用，不参与云端 sessions 的列映射

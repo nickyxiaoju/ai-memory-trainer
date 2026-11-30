@@ -1,0 +1,74 @@
+@font-face {
+  font-family: Manrope;
+  src: url('../assets/fonts/manrope-latin-wght.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #f5f6f8;
+  --surface: #fff;
+  --ink: #12141b;
+  --muted: #56606f;
+  --line: #dde2ea;
+  --input-line: #768193;
+  --brand: #2854ff;
+  --brand-ink: #fff;
+  --brand-hover: #1a42db;
+  --tint: #eef1ff;
+  --good: #15794b;
+  --good-bg: #e9f6ee;
+  --bad: #b42332;
+  --bad-bg: #fff0f1;
+  --hint: #735100;
+  --hint-bg: #fff2c8;
+  --lime: #ddfe52;
+  --stage: #141821;
+  --stage-ink: #f7f8fc;
+  --stage-sub: #c6cbd9;
+  --cobalt: #2854ff;
+  --scrim: rgb(10 15 32 / 50%);
+  --shadow: 0 20px 80px rgb(9 14 33 / 22%);
+  --sans: Manrope, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --hand: 'LXGW WenKai', 'Kaiti SC', STKaiti, KaiTi, var(--sans);
+  --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --shell: 1280px;
+  --measure: 760px;
+  --gutter: clamp(16px, 3vw, 40px);
+  --pad: clamp(20px, 2.5vw, 32px);
+  --r-input: 8px;
+  --r-btn: 12px;
+  --r-panel: 20px;
+  --r-stage: 28px;
+  --ui: 1rem;
+  --detail: .9375rem;
+  --small: .8125rem;
+  --reading: 1.3125rem;
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #111318;
+  --surface: #1b1e27;
+  --ink: #f3f5f9;
+  --muted: #b0b8c8;
+  --line: #333b4a;
+  --input-line: #838fa5;
+  --brand: #a8b8ff;
+  --brand-ink: #12141b;
+  --brand-hover: #c1cbff;
+  --tint: #2a334f;
+  --good: #77ddaa;
+  --good-bg: #1b3429;
+  --bad: #ff9ca8;
+  --bad-bg: #3e242c;
+  --hint: #f5d477;
+  --hint-bg: #392f1a;
+  --stage: #1c202c;
+  --scrim: rgb(0 0 0 / 68%);
+  --shadow: 0 20px 80px rgb(0 0 0 / 40%);
+}
+@media (max-width: 700px) { :root { --reading: 1.25rem; --pad: 20px; } }
+:root.t-big { --ui: 1.5rem; --detail: 1.5rem; --small: 1.5rem; --reading: 1.5rem; }

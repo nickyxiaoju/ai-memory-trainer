@@ -1,5 +1,5 @@
-# 真实后端配置（Supabase Project URL + anon key），只留在本机，绝不入库、绝不进发布目录 web/
-# 发布前必须把它放在 web/ 之外：prepare_site 打包整个 webDirectory，没有排除清单
+# 账号项目配置不入库。Qoder 打包整个 web/：可发布的配置只含公开 URL/anon key，
+# 本机私有文件必须放在部署目录外，不能用 gitignore 代替发布过滤。
 _local/
 web/js/config.js
 
